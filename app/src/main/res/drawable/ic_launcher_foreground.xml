@@ -1,0 +1,39 @@
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Eye outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10,54 C23,34 39,24 54,24 C69,24 85,34 98,54 C85,74 69,84 54,84 C39,84 23,74 10,54 Z"/>
+
+    <!-- Blue iris -->
+    <path
+        android:fillColor="#8DB9D8"
+        android:pathData="M54,32 A22,22 0,1 0,54 76 A22,22 0,1 0,54 32"/>
+
+    <!-- Person head -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M54,41 A5,5 0,1 0,54 51 A5,5 0,1 0,54 41"/>
+
+    <!-- Person body and legs -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M50,53 Q54,50 58,53 L61,65 L57,67 L56,60 L56,72 L51,72 L51,60 L50,67 L47,65 Z"/>
+
+    <!-- White cane -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M61,56 L70,76 L75,76"/>
+</vector>

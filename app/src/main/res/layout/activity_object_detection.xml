@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F7FC"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Object Detection"
+        android:textColor="#26345A"
+        android:textSize="25sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Point your camera towards an object"
+        android:textColor="#78839A"
+        android:textSize="14sp" />
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/cameraPreview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="22dp"
+        android:layout_marginBottom="18dp"
+        android:background="#202B42"
+        app:implementationMode="compatible"
+        app:scaleType="fillCenter" />
+
+    <TextView
+        android:id="@+id/txtDetectionResult"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/feature_card_bg"
+        android:gravity="center"
+        android:minHeight="85dp"
+        android:padding="16dp"
+        android:text="Your detected object will appear here"
+        android:textColor="#26345A"
+        android:textSize="16sp" />
+
+    <Button
+        android:id="@+id/btnCapture"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_marginTop="18dp"
+        android:backgroundTint="#526FE5"
+        android:text="Capture &amp; Detect"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnBack"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="#E5EAF5"
+        android:text="Back to Dashboard"
+        android:textAllCaps="false"
+        android:textColor="#26345A"
+        android:textSize="15sp" />
+
+</LinearLayout>

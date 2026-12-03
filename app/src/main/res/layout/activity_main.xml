@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/splash_background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="28dp">
+
+        <ImageView
+            android:layout_width="220dp"
+            android:layout_height="155dp"
+            android:src="@drawable/logo_eye"
+            android:scaleType="fitCenter"
+            android:contentDescription="BlindMate AI Logo"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BlindMate AI"
+            android:textSize="36sp"
+            android:textStyle="bold"
+            android:textColor="@color/navy"
+            android:layout_marginTop="20dp"/>
+
+        <View
+            android:layout_width="190dp"
+            android:layout_height="2dp"
+            android:background="@color/ice_blue"
+            android:layout_marginTop="20dp"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="S e e   B e y o n d ."
+            android:textSize="17sp"
+            android:textColor="@color/blue"
+            android:layout_marginTop="18dp"/>
+
+        <View
+            android:layout_width="90dp"
+            android:layout_height="3dp"
+            android:background="@color/ice_blue"
+            android:layout_marginTop="65dp"/>
+
+    </LinearLayout>
+
+</FrameLayout>

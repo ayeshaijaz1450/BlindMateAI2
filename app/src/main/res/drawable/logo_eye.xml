@@ -1,0 +1,62 @@
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="90dp"
+    android:viewportWidth="120"
+    android:viewportHeight="90">
+
+    <!-- Outer Eye -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#172B4D"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8,45 C30,10 88,10 112,45 C88,80 30,80 8,45 Z"/>
+
+    <!-- Blue Eye -->
+    <path
+        android:fillColor="#365B83"
+        android:pathData="M13,45 C35,18 85,18 107,45 C85,72 35,72 13,45 Z"/>
+
+    <!-- Inner White Eye -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,45 C44,24 76,24 93,45 C76,66 44,66 27,45 Z"/>
+
+    <!-- Person Head -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M54,24 A7,7 0,1 0,68 24 A7,7 0,1 0,54 24"/>
+
+    <!-- Person Body -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M57,32 L65,32 L68,48 L60,54 L51,49 Z"/>
+
+    <!-- Left Leg -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M55,47 L61,50 L53,67 L47,65 Z"/>
+
+    <!-- Right Leg -->
+    <path
+        android:fillColor="#172B4D"
+        android:pathData="M63,49 L69,48 L78,64 L73,68 Z"/>
+
+    <!-- Walking Cane -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#172B4D"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M66,39 L78,51 L88,69"/>
+
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#172B4D"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M88,69 L91,73"/>
+
+</vector>
