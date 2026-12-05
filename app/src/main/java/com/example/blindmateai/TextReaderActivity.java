@@ -47,16 +47,17 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private boolean ttsReady = false;
     private boolean isReading = false;
+    private boolean manualStop = false;
 
     private static final int CAMERA_PERMISSION_CODE = 201;
-    private static final int REQUIRED_STABLE_FRAMES = 3;
-    private static final long ANALYSIS_INTERVAL = 450;
+    private static final long ANALYSIS_INTERVAL = 500;
+    private static final long SPEECH_COOLDOWN = 2500;
 
     private long lastAnalysisTime = 0;
+    private long lastSpeechTime = 0;
 
-    private String candidateText = "";
     private String lastSpokenText = "";
-    private int stableFrameCount = 0;
+    private String currentDetectedText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,6 +79,8 @@ public class TextReaderActivity extends AppCompatActivity {
         initializeTextToSpeech();
 
         btnStopReading.setOnClickListener(v -> {
+            manualStop = true;
+
             if (textToSpeech != null) {
                 textToSpeech.stop();
             }
@@ -97,11 +100,10 @@ public class TextReaderActivity extends AppCompatActivity {
 
             if (status == TextToSpeech.SUCCESS) {
 
-                int languageResult =
-                        textToSpeech.setLanguage(Locale.US);
+                int result = textToSpeech.setLanguage(Locale.US);
 
-                if (languageResult != TextToSpeech.LANG_MISSING_DATA
-                        && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
+                if (result != TextToSpeech.LANG_MISSING_DATA &&
+                        result != TextToSpeech.LANG_NOT_SUPPORTED) {
 
                     textToSpeech.setAudioAttributes(
                             new AudioAttributes.Builder()
@@ -111,32 +113,21 @@ public class TextReaderActivity extends AppCompatActivity {
                     );
 
                     textToSpeech.setSpeechRate(0.9f);
-
                     ttsReady = true;
 
-                    runOnUiThread(() -> {
-                        txtStatus.setText(
-                                "Voice ready. Point camera towards text."
-                        );
-
-                        speak("Hello! Text reader is ready. Point your camera towards the document.");
-                    });
+                    runOnUiThread(() ->
+                            txtStatus.setText("Voice ready. Scanning text...")
+                    );
 
                 } else {
-
                     runOnUiThread(() ->
-                            txtStatus.setText(
-                                    "English voice data is not available on this phone."
-                            )
+                            txtStatus.setText("English voice is not available.")
                     );
                 }
 
             } else {
-
                 runOnUiThread(() ->
-                        txtStatus.setText(
-                                "Text to speech initialization failed. Check phone TTS settings."
-                        )
+                        txtStatus.setText("Voice initialization failed.")
                 );
             }
         });
@@ -151,54 +142,29 @@ public class TextReaderActivity extends AppCompatActivity {
                     @Override
                     public void onDone(String utteranceId) {
 
-                        runOnUiThread(() -> {
+                        if ("OCR_READING".equals(utteranceId)) {
+                            runOnUiThread(() -> {
+                                isReading = false;
 
-                            isReading = false;
-
-                            if (!isFinishing()) {
-                                txtStatus.setText(
-                                        "Reading complete. Point camera at another text."
-                                );
-                            }
-                        });
+                                if (!isFinishing()) {
+                                    txtStatus.setText("Reading complete. Scanning...");
+                                }
+                            });
+                        }
                     }
 
                     @Override
                     public void onError(String utteranceId) {
 
-                        runOnUiThread(() -> {
-                            isReading = false;
-                            txtStatus.setText(
-                                    "Voice error. Check phone TTS settings."
-                            );
-                        });
+                        if ("OCR_READING".equals(utteranceId)) {
+                            runOnUiThread(() -> {
+                                isReading = false;
+                                txtStatus.setText("Voice reading failed.");
+                            });
+                        }
                     }
                 }
         );
-    }
-
-    private void speak(String message) {
-
-        if (textToSpeech == null || !ttsReady) {
-            return;
-        }
-
-        Bundle params = new Bundle();
-        params.putFloat(
-                TextToSpeech.Engine.KEY_PARAM_VOLUME,
-                1.0f
-        );
-
-        int result = textToSpeech.speak(
-                message,
-                TextToSpeech.QUEUE_FLUSH,
-                params,
-                "STATUS_MESSAGE"
-        );
-
-        if (result == TextToSpeech.ERROR) {
-            txtStatus.setText("Unable to play voice.");
-        }
     }
 
     private void checkCameraPermission() {
@@ -222,15 +188,14 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private void startCamera() {
 
-        ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
+        ListenableFuture<ProcessCameraProvider> future =
                 ProcessCameraProvider.getInstance(this);
 
-        cameraProviderFuture.addListener(() -> {
+        future.addListener(() -> {
 
             try {
 
-                ProcessCameraProvider cameraProvider =
-                        cameraProviderFuture.get();
+                ProcessCameraProvider provider = future.get();
 
                 Preview preview = new Preview.Builder().build();
 
@@ -238,28 +203,25 @@ public class TextReaderActivity extends AppCompatActivity {
                         cameraPreview.getSurfaceProvider()
                 );
 
-                ImageAnalysis imageAnalysis =
+                ImageAnalysis analysis =
                         new ImageAnalysis.Builder()
                                 .setBackpressureStrategy(
                                         ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
                                 )
                                 .build();
 
-                imageAnalysis.setAnalyzer(
+                analysis.setAnalyzer(
                         cameraExecutor,
                         this::analyzeImage
                 );
 
-                CameraSelector cameraSelector =
-                        CameraSelector.DEFAULT_BACK_CAMERA;
+                provider.unbindAll();
 
-                cameraProvider.unbindAll();
-
-                cameraProvider.bindToLifecycle(
+                provider.bindToLifecycle(
                         this,
-                        cameraSelector,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
-                        imageAnalysis
+                        analysis
                 );
 
                 runOnUiThread(() ->
@@ -278,14 +240,14 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
 
-        long currentTime = SystemClock.elapsedRealtime();
+        long now = SystemClock.elapsedRealtime();
 
-        if (currentTime - lastAnalysisTime < ANALYSIS_INTERVAL) {
+        if (now - lastAnalysisTime < ANALYSIS_INTERVAL) {
             imageProxy.close();
             return;
         }
 
-        lastAnalysisTime = currentTime;
+        lastAnalysisTime = now;
 
         android.media.Image mediaImage = imageProxy.getImage();
 
@@ -300,25 +262,22 @@ public class TextReaderActivity extends AppCompatActivity {
         );
 
         textRecognizer.process(inputImage)
-
                 .addOnSuccessListener(result -> {
 
-                    String recognizedText = result.getText().trim();
+                    String text = result.getText().trim();
 
                     runOnUiThread(() ->
-                            handleRecognizedText(recognizedText)
+                            handleRecognizedText(text)
                     );
 
                 })
-
                 .addOnFailureListener(e -> {
 
                     runOnUiThread(() ->
-                            txtStatus.setText("Scanning... Keep document steady.")
+                            txtStatus.setText("Scanning... Keep text in camera view.")
                     );
 
                 })
-
                 .addOnCompleteListener(task ->
                         imageProxy.close()
                 );
@@ -326,31 +285,45 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private void handleRecognizedText(String recognizedText) {
 
-        if (recognizedText == null || recognizedText.trim().length() < 3) {
+        if (recognizedText == null) {
             return;
         }
-
-        txtDetectionResult.setText(recognizedText);
 
         String cleanText = recognizedText
                 .replaceAll("\\s+", " ")
                 .trim();
 
-        if (cleanText.equals(candidateText)) {
-            stableFrameCount++;
-        } else {
-            candidateText = cleanText;
-            stableFrameCount = 1;
+        if (cleanText.length() < 4) {
+            return;
         }
 
-        if (stableFrameCount >= REQUIRED_STABLE_FRAMES
-                && !cleanText.equals(lastSpokenText)
-                && !isReading
-                && ttsReady) {
+        txtDetectionResult.setText(cleanText);
 
-            lastSpokenText = cleanText;
-            readText(recognizedText);
+        if (!cleanText.equals(currentDetectedText)) {
+
+            currentDetectedText = cleanText;
+            manualStop = false;
         }
+
+        if (manualStop) {
+            return;
+        }
+
+        if (!ttsReady || isReading) {
+            return;
+        }
+
+        if (cleanText.equals(lastSpokenText)) {
+            return;
+        }
+
+        long now = SystemClock.elapsedRealtime();
+
+        if (now - lastSpeechTime < SPEECH_COOLDOWN) {
+            return;
+        }
+
+        readText(cleanText);
     }
 
     private void readText(String text) {
@@ -360,10 +333,10 @@ public class TextReaderActivity extends AppCompatActivity {
         }
 
         isReading = true;
-
         txtStatus.setText("Reading detected text...");
 
         Bundle params = new Bundle();
+
         params.putFloat(
                 TextToSpeech.Engine.KEY_PARAM_VOLUME,
                 1.0f
@@ -380,6 +353,11 @@ public class TextReaderActivity extends AppCompatActivity {
 
             isReading = false;
             txtStatus.setText("Could not start voice reading.");
+
+        } else {
+
+            lastSpokenText = text;
+            lastSpeechTime = SystemClock.elapsedRealtime();
         }
     }
 
@@ -398,8 +376,8 @@ public class TextReaderActivity extends AppCompatActivity {
 
         if (requestCode == CAMERA_PERMISSION_CODE) {
 
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.length > 0 &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED) {
 
                 startCamera();
 
