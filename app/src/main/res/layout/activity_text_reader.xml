@@ -4,70 +4,73 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#F4F7FC"
-    android:padding="18dp">
+    android:padding="16dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Text Reader"
-        android:textSize="26sp"
+        android:textColor="#173B68"
+        android:textSize="25sp"
         android:textStyle="bold"
-        android:textColor="#173B65"
         android:gravity="center"
-        android:layout_marginBottom="14dp" />
+        android:padding="12dp" />
+
+    <TextView
+        android:id="@+id/txtStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Starting camera..."
+        android:textColor="#173B68"
+        android:textSize="16sp"
+        android:gravity="center"
+        android:padding="10dp" />
 
     <androidx.camera.view.PreviewView
         android:id="@+id/cameraPreview"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#DCE7F5" />
+        android:layout_weight="1" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Recognized Text"
-        android:textColor="#173B65"
-        android:textSize="18sp"
+        android:textColor="#173B68"
         android:textStyle="bold"
-        android:layout_marginTop="15dp"
-        android:layout_marginBottom="8dp" />
+        android:textSize="18sp"
+        android:paddingTop="12dp"
+        android:paddingBottom="6dp" />
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="150dp"
+        android:layout_height="120dp"
         android:background="#FFFFFF"
-        android:padding="12dp">
+        android:padding="10dp">
 
         <TextView
-            android:id="@+id/txtRecognizedText"
+            android:id="@+id/txtDetectionResult"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Your recognized text will appear here."
-            android:textColor="#26384A"
+            android:text="Waiting for text..."
+            android:textColor="#202A35"
             android:textSize="16sp" />
 
     </ScrollView>
 
     <Button
-        android:id="@+id/btnCapture"
+        android:id="@+id/btnStopReading"
         android:layout_width="match_parent"
-        android:layout_height="55dp"
-        android:text="Capture &amp; Read Text"
+        android:layout_height="wrap_content"
+        android:text="Stop Reading"
         android:textAllCaps="false"
-        android:textSize="16sp"
-        android:layout_marginTop="14dp"
-        android:backgroundTint="#2463A6"
-        android:textColor="#FFFFFF" />
+        android:layout_marginTop="10dp" />
 
     <Button
         android:id="@+id/btnBack"
         android:layout_width="match_parent"
-        android:layout_height="50dp"
+        android:layout_height="wrap_content"
         android:text="Back"
-        android:textAllCaps="false"
-        android:textColor="#173B65"
-        android:layout_marginTop="6dp"
-        android:backgroundTint="#DCE7F5" />
+        android:textAllCaps="false" />
 
 </LinearLayout>

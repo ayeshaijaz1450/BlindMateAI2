@@ -2,9 +2,12 @@ package com.example.blindmateai;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
-import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -12,8 +15,8 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
-import androidx.camera.core.ImageCapture;
-import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
@@ -22,29 +25,38 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
-import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class TextReaderActivity extends AppCompatActivity {
 
-    private static final int CAMERA_PERMISSION_CODE = 201;
-
     private PreviewView cameraPreview;
-    private TextView txtRecognizedText;
-    private Button btnCapture;
+    private TextView txtDetectionResult;
+    private TextView txtStatus;
+    private Button btnStopReading;
     private Button btnBack;
 
-    private ImageCapture imageCapture;
     private TextRecognizer textRecognizer;
-    private TextToSpeech tts;
+    private TextToSpeech textToSpeech;
+    private ExecutorService cameraExecutor;
 
     private boolean ttsReady = false;
-    private boolean isCapturing = false;
+    private boolean isReading = false;
+
+    private static final int CAMERA_PERMISSION_CODE = 201;
+    private static final int REQUIRED_STABLE_FRAMES = 3;
+    private static final long ANALYSIS_INTERVAL = 450;
+
+    private long lastAnalysisTime = 0;
+
+    private String candidateText = "";
+    private String lastSpokenText = "";
+    private int stableFrameCount = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,33 +64,141 @@ public class TextReaderActivity extends AppCompatActivity {
         setContentView(R.layout.activity_text_reader);
 
         cameraPreview = findViewById(R.id.cameraPreview);
-        txtRecognizedText = findViewById(R.id.txtRecognizedText);
-        btnCapture = findViewById(R.id.btnCapture);
+        txtDetectionResult = findViewById(R.id.txtDetectionResult);
+        txtStatus = findViewById(R.id.txtStatus);
+        btnStopReading = findViewById(R.id.btnStopReading);
         btnBack = findViewById(R.id.btnBack);
+
+        cameraExecutor = Executors.newSingleThreadExecutor();
 
         textRecognizer = TextRecognition.getClient(
                 TextRecognizerOptions.DEFAULT_OPTIONS
         );
 
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(Locale.US);
+        initializeTextToSpeech();
 
-                ttsReady =
-                        result != TextToSpeech.LANG_MISSING_DATA
-                                && result != TextToSpeech.LANG_NOT_SUPPORTED;
+        btnStopReading.setOnClickListener(v -> {
+            if (textToSpeech != null) {
+                textToSpeech.stop();
             }
+
+            isReading = false;
+            txtStatus.setText("Reading stopped.");
         });
 
         btnBack.setOnClickListener(v -> finish());
 
-        btnCapture.setOnClickListener(v -> captureImage());
+        checkCameraPermission();
+    }
 
-        txtRecognizedText.setText(
-                "Text Reader ready. Place a page in front of the camera."
+    private void initializeTextToSpeech() {
+
+        textToSpeech = new TextToSpeech(this, status -> {
+
+            if (status == TextToSpeech.SUCCESS) {
+
+                int languageResult =
+                        textToSpeech.setLanguage(Locale.US);
+
+                if (languageResult != TextToSpeech.LANG_MISSING_DATA
+                        && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
+
+                    textToSpeech.setAudioAttributes(
+                            new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                    );
+
+                    textToSpeech.setSpeechRate(0.9f);
+
+                    ttsReady = true;
+
+                    runOnUiThread(() -> {
+                        txtStatus.setText(
+                                "Voice ready. Point camera towards text."
+                        );
+
+                        speak("Hello! Text reader is ready. Point your camera towards the document.");
+                    });
+
+                } else {
+
+                    runOnUiThread(() ->
+                            txtStatus.setText(
+                                    "English voice data is not available on this phone."
+                            )
+                    );
+                }
+
+            } else {
+
+                runOnUiThread(() ->
+                        txtStatus.setText(
+                                "Text to speech initialization failed. Check phone TTS settings."
+                        )
+                );
+            }
+        });
+
+        textToSpeech.setOnUtteranceProgressListener(
+                new UtteranceProgressListener() {
+
+                    @Override
+                    public void onStart(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+
+                        runOnUiThread(() -> {
+
+                            isReading = false;
+
+                            if (!isFinishing()) {
+                                txtStatus.setText(
+                                        "Reading complete. Point camera at another text."
+                                );
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+
+                        runOnUiThread(() -> {
+                            isReading = false;
+                            txtStatus.setText(
+                                    "Voice error. Check phone TTS settings."
+                            );
+                        });
+                    }
+                }
+        );
+    }
+
+    private void speak(String message) {
+
+        if (textToSpeech == null || !ttsReady) {
+            return;
+        }
+
+        Bundle params = new Bundle();
+        params.putFloat(
+                TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                1.0f
         );
 
-        checkCameraPermission();
+        int result = textToSpeech.speak(
+                message,
+                TextToSpeech.QUEUE_FLUSH,
+                params,
+                "STATUS_MESSAGE"
+        );
+
+        if (result == TextToSpeech.ERROR) {
+            txtStatus.setText("Unable to play voice.");
+        }
     }
 
     private void checkCameraPermission() {
@@ -102,14 +222,15 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private void startCamera() {
 
-        ListenableFuture<ProcessCameraProvider> future =
+        ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
                 ProcessCameraProvider.getInstance(this);
 
-        future.addListener(() -> {
+        cameraProviderFuture.addListener(() -> {
 
             try {
 
-                ProcessCameraProvider cameraProvider = future.get();
+                ProcessCameraProvider cameraProvider =
+                        cameraProviderFuture.get();
 
                 Preview preview = new Preview.Builder().build();
 
@@ -117,175 +238,149 @@ public class TextReaderActivity extends AppCompatActivity {
                         cameraPreview.getSurfaceProvider()
                 );
 
-                imageCapture = new ImageCapture.Builder()
-                        .setCaptureMode(
-                                ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
-                        )
-                        .build();
+                ImageAnalysis imageAnalysis =
+                        new ImageAnalysis.Builder()
+                                .setBackpressureStrategy(
+                                        ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+                                )
+                                .build();
+
+                imageAnalysis.setAnalyzer(
+                        cameraExecutor,
+                        this::analyzeImage
+                );
+
+                CameraSelector cameraSelector =
+                        CameraSelector.DEFAULT_BACK_CAMERA;
 
                 cameraProvider.unbindAll();
 
                 cameraProvider.bindToLifecycle(
                         this,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        cameraSelector,
                         preview,
-                        imageCapture
+                        imageAnalysis
                 );
 
-                txtRecognizedText.setText(
-                        "Camera ready. Capture a page to read its text."
+                runOnUiThread(() ->
+                        txtStatus.setText("Camera active. Scanning...")
                 );
 
             } catch (Exception e) {
 
-                txtRecognizedText.setText(
-                        "Camera error: " + e.getMessage()
+                runOnUiThread(() ->
+                        txtStatus.setText("Camera could not start.")
                 );
             }
 
         }, ContextCompat.getMainExecutor(this));
     }
 
-    private void captureImage() {
+    private void analyzeImage(@NonNull ImageProxy imageProxy) {
 
-        if (imageCapture == null) {
-            Toast.makeText(
-                    this,
-                    "Camera is not ready.",
-                    Toast.LENGTH_SHORT
-            ).show();
+        long currentTime = SystemClock.elapsedRealtime();
+
+        if (currentTime - lastAnalysisTime < ANALYSIS_INTERVAL) {
+            imageProxy.close();
             return;
         }
 
-        if (isCapturing) {
+        lastAnalysisTime = currentTime;
+
+        android.media.Image mediaImage = imageProxy.getImage();
+
+        if (mediaImage == null) {
+            imageProxy.close();
             return;
         }
 
-        isCapturing = true;
-
-        btnCapture.setEnabled(false);
-        btnCapture.setText("Reading...");
-
-        txtRecognizedText.setText(
-                "Capturing image. Please wait..."
+        InputImage inputImage = InputImage.fromMediaImage(
+                mediaImage,
+                imageProxy.getImageInfo().getRotationDegrees()
         );
 
-        File photoFile = new File(
-                getCacheDir(),
-                "text_reader_photo.jpg"
-        );
+        textRecognizer.process(inputImage)
 
-        ImageCapture.OutputFileOptions outputOptions =
-                new ImageCapture.OutputFileOptions.Builder(photoFile)
-                        .build();
+                .addOnSuccessListener(result -> {
 
-        imageCapture.takePicture(
-                outputOptions,
-                ContextCompat.getMainExecutor(this),
+                    String recognizedText = result.getText().trim();
 
-                new ImageCapture.OnImageSavedCallback() {
+                    runOnUiThread(() ->
+                            handleRecognizedText(recognizedText)
+                    );
 
-                    @Override
-                    public void onImageSaved(
-                            @NonNull ImageCapture.OutputFileResults result
-                    ) {
+                })
 
-                        readTextFromImage(photoFile);
-                    }
+                .addOnFailureListener(e -> {
 
-                    @Override
-                    public void onError(
-                            @NonNull ImageCaptureException exception
-                    ) {
+                    runOnUiThread(() ->
+                            txtStatus.setText("Scanning... Keep document steady.")
+                    );
 
-                        txtRecognizedText.setText(
-                                "Photo capture failed. Please try again."
-                        );
+                })
 
-                        speak("Sorry, photo capture failed.");
-
-                        resetButton();
-                    }
-                }
-        );
+                .addOnCompleteListener(task ->
+                        imageProxy.close()
+                );
     }
 
-    private void readTextFromImage(File photoFile) {
+    private void handleRecognizedText(String recognizedText) {
 
-        try {
+        if (recognizedText == null || recognizedText.trim().length() < 3) {
+            return;
+        }
 
-            InputImage image = InputImage.fromFilePath(
-                    this,
-                    android.net.Uri.fromFile(photoFile)
-            );
+        txtDetectionResult.setText(recognizedText);
 
-            textRecognizer.process(image)
+        String cleanText = recognizedText
+                .replaceAll("\\s+", " ")
+                .trim();
 
-                    .addOnSuccessListener(text -> {
+        if (cleanText.equals(candidateText)) {
+            stableFrameCount++;
+        } else {
+            candidateText = cleanText;
+            stableFrameCount = 1;
+        }
 
-                        String recognizedText = text.getText();
+        if (stableFrameCount >= REQUIRED_STABLE_FRAMES
+                && !cleanText.equals(lastSpokenText)
+                && !isReading
+                && ttsReady) {
 
-                        if (recognizedText == null
-                                || recognizedText.trim().isEmpty()) {
-
-                            txtRecognizedText.setText(
-                                    "No text found. Please capture a clearer image."
-                            );
-
-                            speak("Sorry, I could not find any text.");
-
-                        } else {
-
-                            txtRecognizedText.setText(
-                                    recognizedText
-                            );
-
-                            speak(recognizedText);
-                        }
-
-                        resetButton();
-                    })
-
-                    .addOnFailureListener(e -> {
-
-                        txtRecognizedText.setText(
-                                "Text recognition failed: " + e.getMessage()
-                        );
-
-                        speak("Sorry, I could not read this text.");
-
-                        resetButton();
-                    });
-
-        } catch (Exception e) {
-
-            txtRecognizedText.setText(
-                    "Error: " + e.getMessage()
-            );
-
-            resetButton();
+            lastSpokenText = cleanText;
+            readText(recognizedText);
         }
     }
 
-    private void speak(String message) {
+    private void readText(String text) {
 
-        if (tts != null && ttsReady) {
-
-            tts.speak(
-                    message,
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "text_reader_speech"
-            );
+        if (textToSpeech == null || !ttsReady || isReading) {
+            return;
         }
-    }
 
-    private void resetButton() {
+        isReading = true;
 
-        isCapturing = false;
+        txtStatus.setText("Reading detected text...");
 
-        btnCapture.setEnabled(true);
-        btnCapture.setText("Capture & Read Text");
+        Bundle params = new Bundle();
+        params.putFloat(
+                TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                1.0f
+        );
+
+        int result = textToSpeech.speak(
+                text,
+                TextToSpeech.QUEUE_FLUSH,
+                params,
+                "OCR_READING"
+        );
+
+        if (result == TextToSpeech.ERROR) {
+
+            isReading = false;
+            txtStatus.setText("Could not start voice reading.");
+        }
     }
 
     @Override
@@ -324,13 +419,17 @@ public class TextReaderActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
 
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+        }
+
         if (textRecognizer != null) {
             textRecognizer.close();
         }
 
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
+        if (cameraExecutor != null) {
+            cameraExecutor.shutdown();
         }
 
         super.onDestroy();

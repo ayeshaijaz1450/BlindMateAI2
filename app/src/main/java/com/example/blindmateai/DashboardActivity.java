@@ -1,4 +1,3 @@
-
 package com.example.blindmateai;
 
 import android.Manifest;
@@ -47,43 +46,35 @@ public class DashboardActivity extends AppCompatActivity {
         btnCurrency = findViewById(R.id.btnCurrency);
         btnVoiceAssistant = findViewById(R.id.btnVoiceAssistant);
 
-        // Initialize Text To Speech
         textToSpeech = new TextToSpeech(this, status -> {
-
             if (status == TextToSpeech.SUCCESS) {
-
                 int result = textToSpeech.setLanguage(Locale.US);
 
                 if (result != TextToSpeech.LANG_MISSING_DATA
                         && result != TextToSpeech.LANG_NOT_SUPPORTED) {
-
                     ttsReady = true;
                 }
             }
         });
 
-        // Microphone button
         btnMic.setOnClickListener(v ->
                 startAssistantConversation());
 
-        // Voice assistant card
         btnVoiceAssistant.setOnClickListener(v ->
                 startAssistantConversation());
 
-        // Object detection card
         btnObjectDetection.setOnClickListener(v ->
                 openObjectDetection());
 
-        // Text reader card
+        // TEXT READER CARD
         btnTextReader.setOnClickListener(v ->
-                speak("Text reader feature is coming soon."));
+                openTextReader());
 
-        // Currency reader card
         btnCurrency.setOnClickListener(v ->
                 speak("Pakistani currency reader feature is coming soon."));
     }
 
-    // Start complete assistant conversation
+    // Start assistant conversation
     private void startAssistantConversation() {
 
         if (ContextCompat.checkSelfPermission(
@@ -96,18 +87,15 @@ public class DashboardActivity extends AppCompatActivity {
                     new String[]{Manifest.permission.RECORD_AUDIO},
                     AUDIO_PERMISSION_CODE
             );
-
             return;
         }
 
         if (!ttsReady) {
-
             Toast.makeText(
                     this,
                     "Voice assistant is starting. Please try again.",
                     Toast.LENGTH_SHORT
             ).show();
-
             return;
         }
 
@@ -115,7 +103,6 @@ public class DashboardActivity extends AppCompatActivity {
             speechRecognizer.cancel();
         }
 
-        // Greeting and listening sequence
         textToSpeech.setOnUtteranceProgressListener(
                 new UtteranceProgressListener() {
 
@@ -125,22 +112,17 @@ public class DashboardActivity extends AppCompatActivity {
 
                     @Override
                     public void onDone(String utteranceId) {
-
                         runOnUiThread(() -> {
 
-                            if (isFinishing()) {
-                                return;
-                            }
+                            if (isFinishing()) return;
 
                             if ("GREETING".equals(utteranceId)) {
-
                                 speakWithId(
                                         "Please say something.",
                                         "PROMPT"
                                 );
 
                             } else if ("PROMPT".equals(utteranceId)) {
-
                                 startVoiceRecognition();
                             }
                         });
@@ -148,9 +130,7 @@ public class DashboardActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String utteranceId) {
-
                         runOnUiThread(() -> {
-
                             if ("PROMPT".equals(utteranceId)) {
                                 startVoiceRecognition();
                             }
@@ -164,11 +144,9 @@ public class DashboardActivity extends AppCompatActivity {
         );
     }
 
-    // Speak a message with an ID
     private void speakWithId(String message, String id) {
 
         if (textToSpeech != null && ttsReady) {
-
             textToSpeech.speak(
                     message,
                     TextToSpeech.QUEUE_FLUSH,
@@ -178,11 +156,10 @@ public class DashboardActivity extends AppCompatActivity {
         }
     }
 
-    // Start microphone recognition
+    // Speech recognition
     private void startVoiceRecognition() {
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-
             speak("Speech recognition is not available on this device.");
             return;
         }
@@ -201,7 +178,6 @@ public class DashboardActivity extends AppCompatActivity {
 
                         @Override
                         public void onReadyForSpeech(Bundle params) {
-
                             Toast.makeText(
                                     DashboardActivity.this,
                                     "Listening... Speak now",
@@ -231,7 +207,6 @@ public class DashboardActivity extends AppCompatActivity {
                             String message;
 
                             switch (error) {
-
                                 case SpeechRecognizer.ERROR_NETWORK:
                                 case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
                                     message = "Please check your internet connection.";
@@ -263,11 +238,8 @@ public class DashboardActivity extends AppCompatActivity {
                                     );
 
                             if (matches != null && !matches.isEmpty()) {
-
                                 processCommand(matches.get(0));
-
                             } else {
-
                                 speak("Please repeat your command.");
                             }
                         }
@@ -290,7 +262,6 @@ public class DashboardActivity extends AppCompatActivity {
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             );
 
-            // English voice recognition
             speechIntent.putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE,
                     "en-US"
@@ -330,11 +301,10 @@ public class DashboardActivity extends AppCompatActivity {
         }
     }
 
-    // Understand user commands
+    // Process voice commands
     private void processCommand(String command) {
 
         if (command == null || command.trim().isEmpty()) {
-
             speak("Please repeat your command.");
             return;
         }
@@ -364,9 +334,11 @@ public class DashboardActivity extends AppCompatActivity {
         else if (text.contains("read")
                 || text.contains("text")
                 || text.contains("document")
-                || text.contains("parho")) {
+                || text.contains("parho")
+                || text.contains("padh")
+                || text.contains("book")) {
 
-            speak("Text reader feature is coming soon.");
+            openTextReader();
         }
 
         // Currency reader
@@ -386,14 +358,12 @@ public class DashboardActivity extends AppCompatActivity {
             speak("You can ask me to open camera, read text, or recognize currency.");
         }
 
-        // Unknown command
         else {
-
             speak("Sorry, I did not understand. Please try again.");
         }
     }
 
-    // Open object detection screen
+    // Open object detection
     private void openObjectDetection() {
 
         Intent intent = new Intent(
@@ -404,11 +374,21 @@ public class DashboardActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    // Open text reader
+    private void openTextReader() {
+
+        Intent intent = new Intent(
+                DashboardActivity.this,
+                TextReaderActivity.class
+        );
+
+        startActivity(intent);
+    }
+
     // Text to speech
     private void speak(String message) {
 
         if (textToSpeech != null && ttsReady) {
-
             textToSpeech.speak(
                     message,
                     TextToSpeech.QUEUE_FLUSH,
@@ -450,19 +430,16 @@ public class DashboardActivity extends AppCompatActivity {
         }
     }
 
-    // Cleanup
     @Override
     protected void onDestroy() {
 
         if (speechRecognizer != null) {
-
             speechRecognizer.cancel();
             speechRecognizer.destroy();
             speechRecognizer = null;
         }
 
         if (textToSpeech != null) {
-
             textToSpeech.stop();
             textToSpeech.shutdown();
             textToSpeech = null;
