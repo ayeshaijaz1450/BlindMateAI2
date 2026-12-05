@@ -5,11 +5,14 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
+import android.util.Size;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,6 +21,8 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -35,6 +40,8 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -47,22 +54,33 @@ public class ObjectDetectionActivity extends AppCompatActivity {
 
     private static final int CAMERA_PERMISSION_CODE = 101;
 
+    // Fast detection settings
+    private static final int REQUIRED_STABLE_FRAMES = 2;
+    private static final long RESET_OBJECT_AFTER_MS = 1600;
+
     private PreviewView cameraPreview;
     private TextView txtDetectionResult;
     private Button btnBack;
+    private Button btnCapture;
 
     private ObjectDetector objectDetector;
+    private ImageCapture imageCapture;
     private TextToSpeech tts;
 
     private ExecutorService cameraExecutor;
+    private ProcessCameraProvider cameraProvider;
 
     private final AtomicBoolean isProcessing =
             new AtomicBoolean(false);
 
     private boolean ttsReady = false;
+    private boolean captureInProgress = false;
 
     private String lastSpokenLabel = "";
-    private long lastSpokenTime = 0;
+    private String candidateLabel = "";
+    private int candidateFrameCount = 0;
+
+    private long lastObjectDetectedTime = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,10 +90,12 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         cameraPreview = findViewById(R.id.cameraPreview);
         txtDetectionResult = findViewById(R.id.txtDetectionResult);
         btnBack = findViewById(R.id.btnBack);
+        btnCapture = findViewById(R.id.btnCapture);
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
         btnBack.setOnClickListener(v -> finish());
+        btnCapture.setOnClickListener(v -> capturePhoto());
 
         cameraPreview.setScaleType(
                 PreviewView.ScaleType.FILL_CENTER
@@ -91,16 +111,13 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             }
         });
 
-        txtDetectionResult.setText("Checking AI model...");
+        txtDetectionResult.setText("Loading AI model...");
 
         loadObjectDetector();
     }
 
     private void loadObjectDetector() {
-
         try {
-
-            // Check whether model exists in assets
             AssetManager assetManager = getAssets();
 
             try (InputStream input =
@@ -108,23 +125,21 @@ public class ObjectDetectionActivity extends AppCompatActivity {
 
                 int modelSize = input.available();
 
-                Log.d(TAG, "Model found. Size: " + modelSize);
+                Log.d(TAG, "Model size: " + modelSize);
 
                 if (modelSize < 1000000) {
                     throw new Exception(
-                            "Model file appears incomplete. Download it again."
+                            "Model file appears incomplete."
                     );
                 }
             }
 
-            // Configure detector
             ObjectDetector.ObjectDetectorOptions options =
                     ObjectDetector.ObjectDetectorOptions.builder()
-                            .setScoreThreshold(0.45f)
+                            .setScoreThreshold(0.40f)
                             .setMaxResults(5)
                             .build();
 
-            // Load model directly from assets
             objectDetector =
                     ObjectDetector.createFromFileAndOptions(
                             this,
@@ -132,7 +147,7 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                             options
                     );
 
-            Log.d(TAG, "AI MODEL LOADED SUCCESSFULLY");
+            Log.d(TAG, "AI MODEL LOADED");
 
             txtDetectionResult.setText(
                     "AI Ready! Starting camera..."
@@ -141,7 +156,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             checkCameraPermission();
 
         } catch (Exception e) {
-
             Log.e(TAG, "MODEL LOADING FAILED", e);
 
             String error = e.getMessage();
@@ -163,7 +177,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
     }
 
     private void checkCameraPermission() {
-
         if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.CAMERA
@@ -172,38 +185,34 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             startCamera();
 
         } else {
-
             ActivityCompat.requestPermissions(
                     this,
-                    new String[]{
-                            Manifest.permission.CAMERA
-                    },
+                    new String[]{Manifest.permission.CAMERA},
                     CAMERA_PERMISSION_CODE
             );
         }
     }
 
     private void startCamera() {
-
         ListenableFuture<ProcessCameraProvider> cameraFuture =
                 ProcessCameraProvider.getInstance(this);
 
         cameraFuture.addListener(() -> {
-
             try {
+                cameraProvider = cameraFuture.get();
 
-                ProcessCameraProvider cameraProvider =
-                        cameraFuture.get();
-
-                Preview preview =
-                        new Preview.Builder().build();
+                Preview preview = new Preview.Builder().build();
 
                 preview.setSurfaceProvider(
                         cameraPreview.getSurfaceProvider()
                 );
 
+                // Lower resolution helps faster processing
                 ImageAnalysis imageAnalysis =
                         new ImageAnalysis.Builder()
+                                .setTargetResolution(
+                                        new Size(320, 240)
+                                )
                                 .setBackpressureStrategy(
                                         ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
                                 )
@@ -211,6 +220,12 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                                         ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
                                 )
                                 .build();
+
+                imageCapture = new ImageCapture.Builder()
+                        .setCaptureMode(
+                                ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                        )
+                        .build();
 
                 imageAnalysis.setAnalyzer(
                         cameraExecutor,
@@ -223,17 +238,17 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                         this,
                         CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
-                        imageAnalysis
+                        imageAnalysis,
+                        imageCapture
                 );
 
                 runOnUiThread(() ->
                         txtDetectionResult.setText(
-                                "Camera started. Looking for objects..."
+                                "Camera ready. Point at an object."
                         )
                 );
 
             } catch (Exception e) {
-
                 Log.e(TAG, "CAMERA START FAILED", e);
 
                 runOnUiThread(() ->
@@ -246,10 +261,33 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
-    private Bitmap convertImage(ImageProxy image) {
+    private Bitmap rotateBitmap(Bitmap bitmap, int rotation) {
+        if (rotation == 0) {
+            return bitmap;
+        }
 
-        ImageProxy.PlaneProxy plane =
-                image.getPlanes()[0];
+        Matrix matrix = new Matrix();
+        matrix.postRotate(rotation);
+
+        Bitmap rotated = Bitmap.createBitmap(
+                bitmap,
+                0,
+                0,
+                bitmap.getWidth(),
+                bitmap.getHeight(),
+                matrix,
+                true
+        );
+
+        if (rotated != bitmap) {
+            bitmap.recycle();
+        }
+
+        return rotated;
+    }
+
+    private Bitmap convertImage(ImageProxy image) {
+        ImageProxy.PlaneProxy plane = image.getPlanes()[0];
 
         ByteBuffer buffer = plane.getBuffer();
         buffer.rewind();
@@ -266,12 +304,9 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         int[] pixels = new int[width * height];
 
         for (int y = 0; y < height; y++) {
-
             for (int x = 0; x < width; x++) {
 
-                int index =
-                        y * rowStride + x * pixelStride;
-
+                int index = y * rowStride + x * pixelStride;
                 int pixelIndex = y * width + x;
 
                 if (index + 3 >= bytes.length) {
@@ -284,8 +319,7 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                 int b = bytes[index + 2] & 0xFF;
                 int a = bytes[index + 3] & 0xFF;
 
-                pixels[pixelIndex] =
-                        Color.argb(a, r, g, b);
+                pixels[pixelIndex] = Color.argb(a, r, g, b);
             }
         }
 
@@ -296,33 +330,13 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                 Bitmap.Config.ARGB_8888
         );
 
-        int rotation =
-                image.getImageInfo().getRotationDegrees();
-
-        if (rotation != 0) {
-
-            Matrix matrix = new Matrix();
-            matrix.postRotate(rotation);
-
-            Bitmap rotated = Bitmap.createBitmap(
-                    bitmap,
-                    0,
-                    0,
-                    bitmap.getWidth(),
-                    bitmap.getHeight(),
-                    matrix,
-                    true
-            );
-
-            bitmap.recycle();
-            bitmap = rotated;
-        }
-
-        return bitmap;
+        return rotateBitmap(
+                bitmap,
+                image.getImageInfo().getRotationDegrees()
+        );
     }
 
     private void detectObjects(ImageProxy image) {
-
         if (!isProcessing.compareAndSet(false, true)) {
             image.close();
             return;
@@ -331,23 +345,14 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         Bitmap bitmap = null;
 
         try {
-
             if (objectDetector == null) {
                 return;
             }
 
             bitmap = convertImage(image);
-
-            TensorImage tensorImage =
-                    TensorImage.fromBitmap(bitmap);
-
-            List<Detection> detections =
-                    objectDetector.detect(tensorImage);
-
-            showDetectionResults(detections);
+            detectAndDisplay(bitmap, false);
 
         } catch (Exception e) {
-
             Log.e(TAG, "OBJECT DETECTION FAILED", e);
 
             runOnUiThread(() ->
@@ -357,7 +362,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             );
 
         } finally {
-
             if (bitmap != null && !bitmap.isRecycled()) {
                 bitmap.recycle();
             }
@@ -367,15 +371,135 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         }
     }
 
-    private void showDetectionResults(
-            List<Detection> detections
+    private void capturePhoto() {
+        if (imageCapture == null) {
+            speak("Camera is not ready yet.");
+            return;
+        }
+
+        if (captureInProgress) {
+            return;
+        }
+
+        captureInProgress = true;
+
+        btnCapture.setEnabled(false);
+        btnCapture.setText("Capturing...");
+
+        txtDetectionResult.setText(
+                "Capturing photo..."
+        );
+
+        imageCapture.takePicture(
+                ContextCompat.getMainExecutor(this),
+
+                new ImageCapture.OnImageCapturedCallback() {
+
+                    @Override
+                    public void onCaptureSuccess(
+                            @NonNull ImageProxy image
+                    ) {
+                        ByteBuffer buffer =
+                                image.getPlanes()[0].getBuffer();
+
+                        buffer.rewind();
+
+                        byte[] imageBytes =
+                                new byte[buffer.remaining()];
+
+                        buffer.get(imageBytes);
+
+                        int rotation =
+                                image.getImageInfo().getRotationDegrees();
+
+                        image.close();
+
+                        cameraExecutor.execute(() -> {
+                            Bitmap bitmap = null;
+
+                            try {
+                                bitmap = BitmapFactory.decodeByteArray(
+                                        imageBytes,
+                                        0,
+                                        imageBytes.length
+                                );
+
+                                if (bitmap == null) {
+                                    throw new Exception(
+                                            "Could not read captured photo."
+                                    );
+                                }
+
+                                bitmap = rotateBitmap(bitmap, rotation);
+
+                                detectAndDisplay(bitmap, true);
+
+                            } catch (Exception e) {
+                                Log.e(TAG, "PHOTO DETECTION FAILED", e);
+
+                                runOnUiThread(() -> {
+                                    txtDetectionResult.setText(
+                                            "Photo Error: " + e.getMessage()
+                                    );
+
+                                    speak(
+                                            "Sorry, I could not analyze this photo."
+                                    );
+
+                                    resetCaptureButton();
+                                });
+
+                            } finally {
+                                if (bitmap != null
+                                        && !bitmap.isRecycled()) {
+                                    bitmap.recycle();
+                                }
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(
+                            @NonNull ImageCaptureException exception
+                    ) {
+                        Log.e(TAG, "PHOTO CAPTURE FAILED", exception);
+
+                        runOnUiThread(() -> {
+                            txtDetectionResult.setText(
+                                    "Could not capture photo. Try again."
+                            );
+
+                            speak(
+                                    "Photo capture failed. Please try again."
+                            );
+
+                            resetCaptureButton();
+                        });
+                    }
+                }
+        );
+    }
+
+    private void detectAndDisplay(
+            Bitmap bitmap,
+            boolean isCapturedPhoto
     ) {
+        if (objectDetector == null) {
+            throw new IllegalStateException(
+                    "AI model is not ready."
+            );
+        }
+
+        TensorImage tensorImage =
+                TensorImage.fromBitmap(bitmap);
+
+        List<Detection> detections =
+                objectDetector.detect(tensorImage);
 
         StringBuilder display = new StringBuilder();
-        StringBuilder speech = new StringBuilder();
+        Set<String> detectedObjects = new TreeSet<>();
 
         for (Detection detection : detections) {
-
             if (detection.getCategories().isEmpty()) {
                 continue;
             }
@@ -392,7 +516,9 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                 continue;
             }
 
-            label = label.replace("_", " ");
+            label = label.replace("_", " ").trim();
+
+            detectedObjects.add(label);
 
             display.append(label)
                     .append(" - ")
@@ -402,51 +528,110 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                             confidence * 100
                     ))
                     .append("\n");
-
-            if (speech.length() > 0) {
-                speech.append(", ");
-            }
-
-            speech.append(label);
         }
+
+        String spokenObjects =
+                String.join(", ", detectedObjects);
 
         String resultText;
 
         if (display.length() == 0) {
-            resultText = "Looking for objects...";
-        } else {
             resultText =
-                    "Objects detected:\n" + display;
+                    "No objects detected. Try another angle.";
+        } else {
+            resultText = "Objects detected:\n" + display;
         }
 
-        String spokenObjects = speech.toString();
+        final String finalResult = resultText;
+        final String finalSpokenObjects = spokenObjects;
+
+        // Confirm object in only 2 frames before speaking
+        boolean shouldSpeakLive = false;
+
+        if (!isCapturedPhoto) {
+            long now = SystemClock.elapsedRealtime();
+
+            if (finalSpokenObjects.isEmpty()) {
+                candidateLabel = "";
+                candidateFrameCount = 0;
+
+                if (now - lastObjectDetectedTime
+                        > RESET_OBJECT_AFTER_MS) {
+                    lastSpokenLabel = "";
+                }
+
+            } else {
+                lastObjectDetectedTime = now;
+
+                if (finalSpokenObjects.equals(candidateLabel)) {
+                    candidateFrameCount++;
+                } else {
+                    candidateLabel = finalSpokenObjects;
+                    candidateFrameCount = 1;
+                }
+
+                if (candidateFrameCount >= REQUIRED_STABLE_FRAMES
+                        && !finalSpokenObjects.equals(lastSpokenLabel)) {
+
+                    lastSpokenLabel = finalSpokenObjects;
+                    shouldSpeakLive = true;
+                }
+            }
+        }
+
+        final boolean announceLive = shouldSpeakLive;
 
         runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
 
-            txtDetectionResult.setText(resultText);
+            txtDetectionResult.setText(finalResult);
 
-            if (!spokenObjects.isEmpty()
+            if (isCapturedPhoto) {
+                if (finalSpokenObjects.isEmpty()) {
+                    speak(
+                            "Photo captured, but I could not identify any objects."
+                    );
+                } else {
+                    speak(
+                            "In the captured photo, I can see "
+                                    + finalSpokenObjects
+                    );
+                }
+
+                resetCaptureButton();
+
+            } else if (announceLive
                     && ttsReady
                     && tts != null) {
 
-                long currentTime =
-                        System.currentTimeMillis();
-
-                if (!spokenObjects.equals(lastSpokenLabel)
-                        || currentTime - lastSpokenTime > 5000) {
-
-                    lastSpokenLabel = spokenObjects;
-                    lastSpokenTime = currentTime;
-
-                    tts.speak(
-                            "I can see " + spokenObjects,
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "object_voice"
-                    );
-                }
+                tts.speak(
+                        "I can see " + finalSpokenObjects,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "object_voice"
+                );
             }
         });
+    }
+
+    private void resetCaptureButton() {
+        captureInProgress = false;
+
+        btnCapture.setEnabled(true);
+        btnCapture.setText("Capture & Detect");
+    }
+
+    private void speak(String message) {
+        if (tts != null && ttsReady) {
+            tts.speak(
+                    message,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "blindmate_message"
+            );
+        }
     }
 
     @Override
@@ -455,7 +640,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             @NonNull String[] permissions,
             @NonNull int[] grantResults
     ) {
-
         super.onRequestPermissionsResult(
                 requestCode,
                 permissions,
@@ -463,7 +647,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
         );
 
         if (requestCode == CAMERA_PERMISSION_CODE) {
-
             if (grantResults.length > 0
                     && grantResults[0] ==
                     PackageManager.PERMISSION_GRANTED) {
@@ -471,7 +654,6 @@ public class ObjectDetectionActivity extends AppCompatActivity {
                 startCamera();
 
             } else {
-
                 Toast.makeText(
                         this,
                         "Camera permission is required.",
@@ -485,8 +667,9 @@ public class ObjectDetectionActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-
-        super.onDestroy();
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+        }
 
         if (cameraExecutor != null) {
             cameraExecutor.shutdown();
@@ -502,5 +685,7 @@ public class ObjectDetectionActivity extends AppCompatActivity {
             tts.shutdown();
             tts = null;
         }
+
+        super.onDestroy();
     }
 }

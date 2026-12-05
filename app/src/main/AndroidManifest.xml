@@ -21,6 +21,10 @@
         android:theme="@style/Theme.BlindMateAI">
 
         <activity
+            android:name=".TextReaderActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ObjectDetectionActivity"
             android:exported="false" />
 

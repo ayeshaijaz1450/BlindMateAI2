@@ -54,4 +54,5 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
 
     implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }
