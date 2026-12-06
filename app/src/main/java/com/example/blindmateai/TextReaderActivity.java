@@ -1,3 +1,4 @@
+
 package com.example.blindmateai;
 
 import android.Manifest;
@@ -29,6 +30,8 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,13 +54,16 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private static final int CAMERA_PERMISSION_CODE = 201;
     private static final long ANALYSIS_INTERVAL = 500;
-    private static final long SPEECH_COOLDOWN = 2500;
+    private static final int REQUIRED_STABLE_FRAMES = 2;
+    private static final int MAX_CHUNK_LENGTH = 3000;
 
     private long lastAnalysisTime = 0;
-    private long lastSpeechTime = 0;
 
+    private String candidateText = "";
     private String lastSpokenText = "";
     private String currentDetectedText = "";
+
+    private int stableFrameCount = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,12 +86,12 @@ public class TextReaderActivity extends AppCompatActivity {
 
         btnStopReading.setOnClickListener(v -> {
             manualStop = true;
+            isReading = false;
 
             if (textToSpeech != null) {
                 textToSpeech.stop();
             }
 
-            isReading = false;
             txtStatus.setText("Reading stopped.");
         });
 
@@ -112,11 +118,13 @@ public class TextReaderActivity extends AppCompatActivity {
                                     .build()
                     );
 
-                    textToSpeech.setSpeechRate(0.9f);
+                    textToSpeech.setSpeechRate(0.85f);
+                    textToSpeech.setPitch(1.0f);
+
                     ttsReady = true;
 
                     runOnUiThread(() ->
-                            txtStatus.setText("Voice ready. Scanning text...")
+                            txtStatus.setText("Voice ready. Keep text in camera view.")
                     );
 
                 } else {
@@ -142,7 +150,7 @@ public class TextReaderActivity extends AppCompatActivity {
                     @Override
                     public void onDone(String utteranceId) {
 
-                        if ("OCR_READING".equals(utteranceId)) {
+                        if ("OCR_READING_LAST".equals(utteranceId)) {
                             runOnUiThread(() -> {
                                 isReading = false;
 
@@ -155,13 +163,13 @@ public class TextReaderActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String utteranceId) {
+                        runOnUiThread(() -> {
+                            isReading = false;
 
-                        if ("OCR_READING".equals(utteranceId)) {
-                            runOnUiThread(() -> {
-                                isReading = false;
+                            if (!isFinishing()) {
                                 txtStatus.setText("Voice reading failed.");
-                            });
-                        }
+                            }
+                        });
                     }
                 }
         );
@@ -225,7 +233,7 @@ public class TextReaderActivity extends AppCompatActivity {
                 );
 
                 runOnUiThread(() ->
-                        txtStatus.setText("Camera active. Scanning...")
+                        txtStatus.setText("Camera active. Scanning text...")
                 );
 
             } catch (Exception e) {
@@ -264,7 +272,7 @@ public class TextReaderActivity extends AppCompatActivity {
         textRecognizer.process(inputImage)
                 .addOnSuccessListener(result -> {
 
-                    String text = result.getText().trim();
+                    String text = result.getText();
 
                     runOnUiThread(() ->
                             handleRecognizedText(text)
@@ -285,12 +293,13 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private void handleRecognizedText(String recognizedText) {
 
-        if (recognizedText == null) {
+        if (recognizedText == null || isFinishing()) {
             return;
         }
 
         String cleanText = recognizedText
-                .replaceAll("\\s+", " ")
+                .replaceAll("[\\t ]+", " ")
+                .replaceAll(" *\\n *", "\n")
                 .trim();
 
         if (cleanText.length() < 4) {
@@ -299,27 +308,31 @@ public class TextReaderActivity extends AppCompatActivity {
 
         txtDetectionResult.setText(cleanText);
 
+        // Reset reading permission only when genuinely new text appears.
         if (!cleanText.equals(currentDetectedText)) {
 
             currentDetectedText = cleanText;
             manualStop = false;
         }
 
-        if (manualStop) {
+        if (manualStop || !ttsReady) {
             return;
         }
 
-        if (!ttsReady || isReading) {
+        // Wait for the detected text to remain stable.
+        if (cleanText.equals(candidateText)) {
+            stableFrameCount++;
+        } else {
+            candidateText = cleanText;
+            stableFrameCount = 1;
+        }
+
+        if (stableFrameCount < REQUIRED_STABLE_FRAMES) {
+            txtStatus.setText("Detecting text...");
             return;
         }
 
-        if (cleanText.equals(lastSpokenText)) {
-            return;
-        }
-
-        long now = SystemClock.elapsedRealtime();
-
-        if (now - lastSpeechTime < SPEECH_COOLDOWN) {
+        if (isReading || cleanText.equals(lastSpokenText)) {
             return;
         }
 
@@ -332,33 +345,88 @@ public class TextReaderActivity extends AppCompatActivity {
             return;
         }
 
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+
         isReading = true;
         txtStatus.setText("Reading detected text...");
 
-        Bundle params = new Bundle();
+        List<String> chunks = splitIntoChunks(text);
 
-        params.putFloat(
-                TextToSpeech.Engine.KEY_PARAM_VOLUME,
-                1.0f
-        );
-
-        int result = textToSpeech.speak(
-                text,
-                TextToSpeech.QUEUE_FLUSH,
-                params,
-                "OCR_READING"
-        );
-
-        if (result == TextToSpeech.ERROR) {
-
+        if (chunks.isEmpty()) {
             isReading = false;
-            txtStatus.setText("Could not start voice reading.");
-
-        } else {
-
-            lastSpokenText = text;
-            lastSpeechTime = SystemClock.elapsedRealtime();
+            return;
         }
+
+        lastSpokenText = text;
+
+        for (int i = 0; i < chunks.size(); i++) {
+
+            String chunk = chunks.get(i);
+
+            boolean isLastChunk = (i == chunks.size() - 1);
+
+            String utteranceId = isLastChunk
+                    ? "OCR_READING_LAST"
+                    : "OCR_READING_" + i;
+
+            int queueMode = (i == 0)
+                    ? TextToSpeech.QUEUE_FLUSH
+                    : TextToSpeech.QUEUE_ADD;
+
+            Bundle params = new Bundle();
+
+            params.putFloat(
+                    TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                    1.0f
+            );
+
+            int result = textToSpeech.speak(
+                    chunk,
+                    queueMode,
+                    params,
+                    utteranceId
+            );
+
+            if (result == TextToSpeech.ERROR) {
+                textToSpeech.stop();
+                isReading = false;
+                txtStatus.setText("Could not start voice reading.");
+                return;
+            }
+        }
+    }
+
+    private List<String> splitIntoChunks(String text) {
+
+        List<String> chunks = new ArrayList<>();
+
+        String remaining = text.trim();
+
+        while (remaining.length() > MAX_CHUNK_LENGTH) {
+
+            int splitPosition = remaining.lastIndexOf(
+                    ' ',
+                    MAX_CHUNK_LENGTH
+            );
+
+            if (splitPosition < MAX_CHUNK_LENGTH / 2) {
+                splitPosition = MAX_CHUNK_LENGTH;
+            }
+
+            chunks.add(
+                    remaining.substring(0, splitPosition).trim()
+            );
+
+            remaining = remaining.substring(splitPosition).trim();
+        }
+
+        if (!remaining.isEmpty()) {
+            chunks.add(remaining);
+        }
+
+        return chunks;
     }
 
     @Override
