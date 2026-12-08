@@ -7,12 +7,10 @@
 
     <queries>
 
-        <!-- Speech Recognition -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
 
-        <!-- Text To Speech -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -27,6 +25,10 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.BlindMateAI">
+
+        <activity
+            android:name=".ColorDetectionActivity"
+            android:exported="false" />
 
         <activity
             android:name=".TextReaderActivity"

@@ -1,21 +1,17 @@
 package com.example.blindmateai;
 
-import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.RecognitionListener;
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
+import android.view.View;
 import android.widget.Button;
-import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -23,347 +19,257 @@ import java.util.Locale;
 public class DashboardActivity extends AppCompatActivity {
 
     private Button btnMic;
-    private LinearLayout btnObjectDetection;
-    private LinearLayout btnTextReader;
-    private LinearLayout btnCurrency;
-    private LinearLayout btnVoiceAssistant;
+    private Button btnObjectDetection;
+    private Button btnTextReader;
+    private Button btnColorDetection;
+    private Button btnVoiceAssistant;
 
-    private SpeechRecognizer speechRecognizer;
+    private TextView txtStatus;
+
     private TextToSpeech textToSpeech;
+    private SpeechRecognizer speechRecognizer;
 
     private boolean ttsReady = false;
-
-    private static final int AUDIO_PERMISSION_CODE = 101;
+    private boolean isListening = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_dashboard);
 
+        initializeViews();
+        initializeTextToSpeech();
+        initializeSpeechRecognizer();
+        setupClickListeners();
+    }
+
+    private void initializeViews() {
+
         btnMic = findViewById(R.id.btnMic);
         btnObjectDetection = findViewById(R.id.btnObjectDetection);
         btnTextReader = findViewById(R.id.btnTextReader);
-        btnCurrency = findViewById(R.id.btnCurrency);
+        btnColorDetection = findViewById(R.id.btnColorDetection);
         btnVoiceAssistant = findViewById(R.id.btnVoiceAssistant);
 
-        textToSpeech = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                int result = textToSpeech.setLanguage(Locale.US);
-
-                if (result != TextToSpeech.LANG_MISSING_DATA
-                        && result != TextToSpeech.LANG_NOT_SUPPORTED) {
-                    ttsReady = true;
-                }
-            }
-        });
-
-        btnMic.setOnClickListener(v ->
-                startAssistantConversation());
-
-        btnVoiceAssistant.setOnClickListener(v ->
-                startAssistantConversation());
-
-        btnObjectDetection.setOnClickListener(v ->
-                openObjectDetection());
-
-        // TEXT READER CARD
-        btnTextReader.setOnClickListener(v ->
-                openTextReader());
-
-        btnCurrency.setOnClickListener(v ->
-                speak("Pakistani currency reader feature is coming soon."));
+        txtStatus = findViewById(R.id.txtStatus);
     }
 
-    // Start assistant conversation
-    private void startAssistantConversation() {
+    private void initializeTextToSpeech() {
 
-        if (ContextCompat.checkSelfPermission(
+        textToSpeech = new TextToSpeech(
                 this,
-                Manifest.permission.RECORD_AUDIO
-        ) != PackageManager.PERMISSION_GRANTED) {
+                status -> {
+                    if (status == TextToSpeech.SUCCESS) {
 
-            ActivityCompat.requestPermissions(
-                    this,
-                    new String[]{Manifest.permission.RECORD_AUDIO},
-                    AUDIO_PERMISSION_CODE
-            );
-            return;
-        }
+                        int result = textToSpeech.setLanguage(Locale.US);
 
-        if (!ttsReady) {
-            Toast.makeText(
-                    this,
-                    "Voice assistant is starting. Please try again.",
-                    Toast.LENGTH_SHORT
-            ).show();
-            return;
-        }
+                        if (result != TextToSpeech.LANG_MISSING_DATA &&
+                                result != TextToSpeech.LANG_NOT_SUPPORTED) {
 
-        if (speechRecognizer != null) {
-            speechRecognizer.cancel();
-        }
-
-        textToSpeech.setOnUtteranceProgressListener(
-                new UtteranceProgressListener() {
-
-                    @Override
-                    public void onStart(String utteranceId) {
+                            ttsReady = true;
+                            textToSpeech.setSpeechRate(0.9f);
+                        }
                     }
-
-                    @Override
-                    public void onDone(String utteranceId) {
-                        runOnUiThread(() -> {
-
-                            if (isFinishing()) return;
-
-                            if ("GREETING".equals(utteranceId)) {
-                                speakWithId(
-                                        "Please say something.",
-                                        "PROMPT"
-                                );
-
-                            } else if ("PROMPT".equals(utteranceId)) {
-                                startVoiceRecognition();
-                            }
-                        });
-                    }
-
-                    @Override
-                    public void onError(String utteranceId) {
-                        runOnUiThread(() -> {
-                            if ("PROMPT".equals(utteranceId)) {
-                                startVoiceRecognition();
-                            }
-                        });
-                    }
-                });
-
-        speakWithId(
-                "Hello! I am BlindMate AI. How can I help you?",
-                "GREETING"
+                }
         );
     }
 
-    private void speakWithId(String message, String id) {
+    private void initializeSpeechRecognizer() {
 
-        if (textToSpeech != null && ttsReady) {
-            textToSpeech.speak(
-                    message,
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    id
-            );
-        }
-    }
+        if (SpeechRecognizer.isRecognitionAvailable(this)) {
 
-    // Speech recognition
-    private void startVoiceRecognition() {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
 
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            speak("Speech recognition is not available on this device.");
-            return;
-        }
+            speechRecognizer.setRecognitionListener(new RecognitionListener() {
 
-        try {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
+                    txtStatus.setText("Listening... Speak now");
+                }
 
-            if (speechRecognizer != null) {
-                speechRecognizer.destroy();
-            }
+                @Override
+                public void onBeginningOfSpeech() {
+                    txtStatus.setText("Recognizing your voice...");
+                }
 
-            speechRecognizer =
-                    SpeechRecognizer.createSpeechRecognizer(this);
+                @Override
+                public void onRmsChanged(float rmsdB) {
+                }
 
-            speechRecognizer.setRecognitionListener(
-                    new RecognitionListener() {
+                @Override
+                public void onBufferReceived(byte[] buffer) {
+                }
 
-                        @Override
-                        public void onReadyForSpeech(Bundle params) {
-                            Toast.makeText(
-                                    DashboardActivity.this,
-                                    "Listening... Speak now",
-                                    Toast.LENGTH_SHORT
-                            ).show();
-                        }
+                @Override
+                public void onEndOfSpeech() {
+                    isListening = false;
+                    txtStatus.setText("Processing...");
+                }
 
-                        @Override
-                        public void onBeginningOfSpeech() {
-                        }
+                @Override
+                public void onError(int error) {
 
-                        @Override
-                        public void onRmsChanged(float rmsdB) {
-                        }
+                    isListening = false;
+                    txtStatus.setText("Couldn't recognize. Try again.");
 
-                        @Override
-                        public void onBufferReceived(byte[] buffer) {
-                        }
+                    Toast.makeText(
+                            DashboardActivity.this,
+                            "Please try speaking again",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
 
-                        @Override
-                        public void onEndOfSpeech() {
-                        }
+                @Override
+                public void onResults(Bundle results) {
 
-                        @Override
-                        public void onError(int error) {
+                    isListening = false;
 
-                            String message;
+                    ArrayList<String> matches =
+                            results.getStringArrayList(
+                                    SpeechRecognizer.RESULTS_RECOGNITION
+                            );
 
-                            switch (error) {
-                                case SpeechRecognizer.ERROR_NETWORK:
-                                case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
-                                    message = "Please check your internet connection.";
-                                    break;
+                    if (matches != null && !matches.isEmpty()) {
+                        handleVoiceCommand(matches.get(0).toLowerCase(Locale.ROOT));
+                    }
+                }
 
-                                case SpeechRecognizer.ERROR_NO_MATCH:
-                                case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                                    message = "I could not hear you. Please try again.";
-                                    break;
+                @Override
+                public void onPartialResults(Bundle partialResults) {
+                }
 
-                                case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
-                                    message = "Microphone permission is required.";
-                                    break;
+                @Override
+                public void onEvent(int eventType, Bundle params) {
+                }
+            });
 
-                                default:
-                                    message = "Sorry, please try speaking again.";
-                                    break;
-                            }
-
-                            speak(message);
-                        }
-
-                        @Override
-                        public void onResults(Bundle results) {
-
-                            ArrayList<String> matches =
-                                    results.getStringArrayList(
-                                            SpeechRecognizer.RESULTS_RECOGNITION
-                                    );
-
-                            if (matches != null && !matches.isEmpty()) {
-                                processCommand(matches.get(0));
-                            } else {
-                                speak("Please repeat your command.");
-                            }
-                        }
-
-                        @Override
-                        public void onPartialResults(Bundle partialResults) {
-                        }
-
-                        @Override
-                        public void onEvent(int eventType, Bundle params) {
-                        }
-                    });
-
-            Intent speechIntent = new Intent(
-                    RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE,
-                    "en-US"
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,
-                    "en-US"
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_MAX_RESULTS,
-                    5
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_PARTIAL_RESULTS,
-                    false
-            );
-
-            speechIntent.putExtra(
-                    RecognizerIntent.EXTRA_PROMPT,
-                    "Please say something"
-            );
-
-            speechRecognizer.startListening(speechIntent);
-
-        } catch (Exception e) {
-
-            speak("Unable to start microphone. Please try again.");
-
+        } else {
             Toast.makeText(
                     this,
-                    e.getMessage(),
+                    "Speech recognition is not available on this device",
                     Toast.LENGTH_LONG
             ).show();
         }
     }
 
-    // Process voice commands
-    private void processCommand(String command) {
+    private void setupClickListeners() {
 
-        if (command == null || command.trim().isEmpty()) {
-            speak("Please repeat your command.");
+        btnMic.setOnClickListener(v -> startVoiceAssistant());
+
+        btnObjectDetection.setOnClickListener(v -> openObjectDetection());
+
+        btnTextReader.setOnClickListener(v -> openTextReader());
+
+        btnColorDetection.setOnClickListener(v -> openColorDetection());
+
+        btnVoiceAssistant.setOnClickListener(v -> startVoiceAssistant());
+    }
+
+    private void startVoiceAssistant() {
+
+        if (speechRecognizer == null) {
+            speak("Speech recognition is not available.");
             return;
         }
 
-        String text = command.toLowerCase(Locale.ROOT).trim();
-
-        Toast.makeText(
-                this,
-                "You said: " + command,
-                Toast.LENGTH_LONG
-        ).show();
-
-        // Object detection
-        if (text.contains("object")
-                || text.contains("camera")
-                || text.contains("identify")
-                || text.contains("detect")
-                || text.contains("what is this")
-                || text.contains("describe")
-                || text.contains("camera kholo")
-                || text.contains("cheez pehchano")) {
-
-            openObjectDetection();
+        if (isListening) {
+            speechRecognizer.stopListening();
+            isListening = false;
         }
 
-        // Text reader
-        else if (text.contains("read")
-                || text.contains("text")
-                || text.contains("document")
-                || text.contains("parho")
-                || text.contains("padh")
-                || text.contains("book")) {
+        speak("Hello, I am BlindMate AI. How can I help you?");
 
-            openTextReader();
+        // Give the greeting a moment before starting recognition.
+        btnMic.postDelayed(() -> {
+
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            startListening();
+
+        }, 1800);
+    }
+
+    private void startListening() {
+
+        if (speechRecognizer == null) {
+            return;
         }
 
-        // Currency reader
-        else if (text.contains("currency")
-                || text.contains("money")
-                || text.contains("rupee")
-                || text.contains("note")
-                || text.contains("paisa")) {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 
-            speak("Pakistani currency reader feature is coming soon.");
-        }
+        intent.putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+        );
 
-        // Help
-        else if (text.contains("help")
-                || text.contains("madad")) {
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
 
-            speak("You can ask me to open camera, read text, or recognize currency.");
-        }
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en");
 
-        else {
-            speak("Sorry, I did not understand. Please try again.");
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+
+        isListening = true;
+
+        txtStatus.setText("Listening...");
+
+        try {
+            speechRecognizer.startListening(intent);
+        } catch (Exception e) {
+            isListening = false;
+            txtStatus.setText("Unable to start listening");
+            Toast.makeText(this, "Please try again", Toast.LENGTH_SHORT).show();
         }
     }
 
-    // Open object detection
+    private void handleVoiceCommand(String command) {
+
+        txtStatus.setText("You said: " + command);
+
+        if (command.contains("object") ||
+                command.contains("detect") ||
+                command.contains("objects")) {
+
+            speak("Opening object detection");
+            btnMic.postDelayed(this::openObjectDetection, 900);
+
+        } else if (command.contains("text") ||
+                command.contains("read") ||
+                command.contains("reader")) {
+
+            speak("Opening text reader");
+            btnMic.postDelayed(this::openTextReader, 900);
+
+        } else if (command.contains("color") ||
+                command.contains("colour") ||
+                command.contains("rang")) {
+
+            speak("Opening color detection");
+            btnMic.postDelayed(this::openColorDetection, 900);
+
+        } else if (command.contains("hello") ||
+                command.contains("hi")) {
+
+            speak("Hello! How can I help you?");
+
+        } else if (command.contains("help") ||
+                command.contains("features")) {
+
+            speak("You can use object detection, text reader, and color detection. Just say the feature name.");
+
+        } else if (command.contains("stop")) {
+
+            speak("Okay. I am ready for your next command.");
+
+        } else {
+
+            speak("Sorry, I did not understand. Please say object detection, text reader, or color detection.");
+        }
+    }
+
     private void openObjectDetection() {
 
         Intent intent = new Intent(
@@ -374,7 +280,6 @@ public class DashboardActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    // Open text reader
     private void openTextReader() {
 
         Intent intent = new Intent(
@@ -385,56 +290,46 @@ public class DashboardActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    // Text to speech
+    private void openColorDetection() {
+
+        Intent intent = new Intent(
+                DashboardActivity.this,
+                ColorDetectionActivity.class
+        );
+
+        startActivity(intent);
+    }
+
     private void speak(String message) {
 
         if (textToSpeech != null && ttsReady) {
+
             textToSpeech.speak(
                     message,
                     TextToSpeech.QUEUE_FLUSH,
                     null,
-                    "BlindMateSpeech"
+                    "BlindMateUtterance"
             );
+        } else {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
         }
     }
 
-    // Microphone permission result
     @Override
-    public void onRequestPermissionsResult(
-            int requestCode,
-            String[] permissions,
-            int[] grantResults
-    ) {
+    protected void onPause() {
+        super.onPause();
 
-        super.onRequestPermissionsResult(
-                requestCode,
-                permissions,
-                grantResults
-        );
-
-        if (requestCode == AUDIO_PERMISSION_CODE) {
-
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-
-                startAssistantConversation();
-
-            } else {
-
-                Toast.makeText(
-                        this,
-                        "Microphone permission is required.",
-                        Toast.LENGTH_LONG
-                ).show();
-            }
+        if (speechRecognizer != null && isListening) {
+            speechRecognizer.cancel();
+            isListening = false;
         }
     }
 
     @Override
     protected void onDestroy() {
+        super.onDestroy();
 
         if (speechRecognizer != null) {
-            speechRecognizer.cancel();
             speechRecognizer.destroy();
             speechRecognizer = null;
         }
@@ -444,7 +339,5 @@ public class DashboardActivity extends AppCompatActivity {
             textToSpeech.shutdown();
             textToSpeech = null;
         }
-
-        super.onDestroy();
     }
 }
