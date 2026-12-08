@@ -6,7 +6,6 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.speech.tts.TextToSpeech;
-import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -44,38 +43,29 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void initializeViews() {
-
         btnMic = findViewById(R.id.btnMic);
         btnObjectDetection = findViewById(R.id.btnObjectDetection);
         btnTextReader = findViewById(R.id.btnTextReader);
         btnColorDetection = findViewById(R.id.btnColorDetection);
         btnVoiceAssistant = findViewById(R.id.btnVoiceAssistant);
-
         txtStatus = findViewById(R.id.txtStatus);
     }
 
     private void initializeTextToSpeech() {
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                int result = textToSpeech.setLanguage(Locale.US);
 
-        textToSpeech = new TextToSpeech(
-                this,
-                status -> {
-                    if (status == TextToSpeech.SUCCESS) {
-
-                        int result = textToSpeech.setLanguage(Locale.US);
-
-                        if (result != TextToSpeech.LANG_MISSING_DATA &&
-                                result != TextToSpeech.LANG_NOT_SUPPORTED) {
-
-                            ttsReady = true;
-                            textToSpeech.setSpeechRate(0.9f);
-                        }
-                    }
+                if (result != TextToSpeech.LANG_MISSING_DATA &&
+                        result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    ttsReady = true;
+                    textToSpeech.setSpeechRate(0.9f);
                 }
-        );
+            }
+        });
     }
 
     private void initializeSpeechRecognizer() {
-
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
 
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -84,7 +74,7 @@ public class DashboardActivity extends AppCompatActivity {
 
                 @Override
                 public void onReadyForSpeech(Bundle params) {
-                    txtStatus.setText("Listening... Speak now");
+                    txtStatus.setText("Listening... Speak your command");
                 }
 
                 @Override
@@ -93,24 +83,21 @@ public class DashboardActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public void onRmsChanged(float rmsdB) {
-                }
+                public void onRmsChanged(float rmsdB) { }
 
                 @Override
-                public void onBufferReceived(byte[] buffer) {
-                }
+                public void onBufferReceived(byte[] buffer) { }
 
                 @Override
                 public void onEndOfSpeech() {
                     isListening = false;
-                    txtStatus.setText("Processing...");
+                    txtStatus.setText("Processing your command...");
                 }
 
                 @Override
                 public void onError(int error) {
-
                     isListening = false;
-                    txtStatus.setText("Couldn't recognize. Try again.");
+                    txtStatus.setText("Couldn't recognize your voice. Try again.");
 
                     Toast.makeText(
                             DashboardActivity.this,
@@ -121,7 +108,6 @@ public class DashboardActivity extends AppCompatActivity {
 
                 @Override
                 public void onResults(Bundle results) {
-
                     isListening = false;
 
                     ArrayList<String> matches =
@@ -130,17 +116,19 @@ public class DashboardActivity extends AppCompatActivity {
                             );
 
                     if (matches != null && !matches.isEmpty()) {
-                        handleVoiceCommand(matches.get(0).toLowerCase(Locale.ROOT));
+                        handleVoiceCommand(
+                                matches.get(0).toLowerCase(Locale.ROOT)
+                        );
+                    } else {
+                        txtStatus.setText("No command detected. Try again.");
                     }
                 }
 
                 @Override
-                public void onPartialResults(Bundle partialResults) {
-                }
+                public void onPartialResults(Bundle partialResults) { }
 
                 @Override
-                public void onEvent(int eventType, Bundle params) {
-                }
+                public void onEvent(int eventType, Bundle params) { }
             });
 
         } else {
@@ -153,7 +141,6 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void setupClickListeners() {
-
         btnMic.setOnClickListener(v -> startVoiceAssistant());
 
         btnObjectDetection.setOnClickListener(v -> openObjectDetection());
@@ -173,22 +160,19 @@ public class DashboardActivity extends AppCompatActivity {
         }
 
         if (isListening) {
-            speechRecognizer.stopListening();
+            speechRecognizer.cancel();
             isListening = false;
         }
 
+        txtStatus.setText("Starting voice assistant...");
+
         speak("Hello, I am BlindMate AI. How can I help you?");
 
-        // Give the greeting a moment before starting recognition.
         btnMic.postDelayed(() -> {
-
-            if (isFinishing() || isDestroyed()) {
-                return;
+            if (!isFinishing() && !isDestroyed()) {
+                startListening();
             }
-
-            startListening();
-
-        }, 1800);
+        }, 2200);
     }
 
     private void startListening() {
@@ -204,24 +188,28 @@ public class DashboardActivity extends AppCompatActivity {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
         );
 
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en");
+        intent.putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                Locale.getDefault()
+        );
 
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
 
-        isListening = true;
-
-        txtStatus.setText("Listening...");
-
         try {
+            isListening = true;
+            txtStatus.setText("Listening... Speak now");
             speechRecognizer.startListening(intent);
+
         } catch (Exception e) {
             isListening = false;
             txtStatus.setText("Unable to start listening");
-            Toast.makeText(this, "Please try again", Toast.LENGTH_SHORT).show();
+
+            Toast.makeText(
+                    this,
+                    "Please try again",
+                    Toast.LENGTH_SHORT
+            ).show();
         }
     }
 
@@ -271,39 +259,20 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void openObjectDetection() {
-
-        Intent intent = new Intent(
-                DashboardActivity.this,
-                ObjectDetectionActivity.class
-        );
-
-        startActivity(intent);
+        startActivity(new Intent(this, ObjectDetectionActivity.class));
     }
 
     private void openTextReader() {
-
-        Intent intent = new Intent(
-                DashboardActivity.this,
-                TextReaderActivity.class
-        );
-
-        startActivity(intent);
+        startActivity(new Intent(this, TextReaderActivity.class));
     }
 
     private void openColorDetection() {
-
-        Intent intent = new Intent(
-                DashboardActivity.this,
-                ColorDetectionActivity.class
-        );
-
-        startActivity(intent);
+        startActivity(new Intent(this, ColorDetectionActivity.class));
     }
 
     private void speak(String message) {
 
         if (textToSpeech != null && ttsReady) {
-
             textToSpeech.speak(
                     message,
                     TextToSpeech.QUEUE_FLUSH,
