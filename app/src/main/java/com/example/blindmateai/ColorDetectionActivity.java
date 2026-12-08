@@ -21,7 +21,10 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.nio.ByteBuffer;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -32,14 +35,24 @@ public class ColorDetectionActivity extends AppCompatActivity {
     private Button btnBack;
 
     private TextToSpeech tts;
-    private boolean ttsReady = false;
+    private volatile boolean ttsReady = false;
 
     private ExecutorService cameraExecutor;
 
-    private String lastSpokenColor = "";
-    private long lastSpokenTime = 0;
-
     private static final int CAMERA_PERMISSION_CODE = 201;
+    private static final long ANALYSIS_INTERVAL = 200;
+    private static final long SPEAK_INTERVAL = 2200;
+    private static final int REQUIRED_STABLE_FRAMES = 4;
+
+    // These variables are used by the camera analyzer thread.
+    private String candidateColor = "";
+    private String lastSpokenColor = "";
+    private String lastDisplayedColor = "";
+
+    private int stableCount = 0;
+
+    private long lastAnalysisTime = 0;
+    private long lastSpokenTime = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,32 +63,22 @@ public class ColorDetectionActivity extends AppCompatActivity {
         txtDetectedColor = findViewById(R.id.txtDetectedColor);
         btnBack = findViewById(R.id.btnBack);
 
+        txtDetectedColor.setText("Searching for colors...");
+
         cameraExecutor = Executors.newSingleThreadExecutor();
 
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(Locale.US);
-                ttsReady = result != TextToSpeech.LANG_MISSING_DATA
-                        && result != TextToSpeech.LANG_NOT_SUPPORTED;
-
-                if (ttsReady) {
-                    tts.speak(
-                            "Color detection is ready. Place an object in the center of the camera.",
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "COLOR_READY"
-                    );
-                }
-            }
-        });
+        initializeTTS();
 
         btnBack.setOnClickListener(v -> finish());
 
         if (ContextCompat.checkSelfPermission(
                 this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
+
             startCamera();
+
         } else {
+
             ActivityCompat.requestPermissions(
                     this,
                     new String[]{Manifest.permission.CAMERA},
@@ -84,56 +87,125 @@ public class ColorDetectionActivity extends AppCompatActivity {
         }
     }
 
+    private void initializeTTS() {
+
+        tts = new TextToSpeech(this, status -> {
+
+            if (status == TextToSpeech.SUCCESS) {
+
+                int result = tts.setLanguage(Locale.US);
+
+                if (result != TextToSpeech.LANG_MISSING_DATA
+                        && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+
+                    tts.setSpeechRate(0.9f);
+                    ttsReady = true;
+
+                    tts.speak(
+                            "Color detection is ready. Place an object in the center.",
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "COLOR_READY"
+                    );
+                }
+            }
+        });
+    }
+
     private void startCamera() {
+
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
                 ProcessCameraProvider.getInstance(this);
 
         cameraProviderFuture.addListener(() -> {
+
             try {
+
                 ProcessCameraProvider cameraProvider =
                         cameraProviderFuture.get();
 
                 Preview preview = new Preview.Builder().build();
-                preview.setSurfaceProvider(previewView.getSurfaceProvider());
+
+                preview.setSurfaceProvider(
+                        previewView.getSurfaceProvider()
+                );
 
                 ImageAnalysis imageAnalysis =
                         new ImageAnalysis.Builder()
                                 .setBackpressureStrategy(
-                                        ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                        ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+                                )
+                                .setImageQueueDepth(1)
                                 .build();
 
                 imageAnalysis.setAnalyzer(cameraExecutor, image -> {
+
                     try {
+
+                        long now = System.currentTimeMillis();
+
+                        if (now - lastAnalysisTime < ANALYSIS_INTERVAL) {
+                            return;
+                        }
+
+                        lastAnalysisTime = now;
+
                         String color = detectCenterColor(image);
 
-                        runOnUiThread(() -> {
-                            if (!isFinishing()) {
-                                txtDetectedColor.setText(
-                                        "Detected Color: " + color
-                                );
+                        if (color.equals("Unknown")) {
+                            return;
+                        }
 
-                                long now = System.currentTimeMillis();
+                        if (color.equals(candidateColor)) {
+                            stableCount++;
+                        } else {
+                            candidateColor = color;
+                            stableCount = 1;
+                        }
 
-                                if (!color.equals(lastSpokenColor)
-                                        && now - lastSpokenTime > 1800) {
+                        if (stableCount >= REQUIRED_STABLE_FRAMES) {
 
-                                    lastSpokenColor = color;
-                                    lastSpokenTime = now;
+                            if (!color.equals(lastDisplayedColor)) {
 
-                                    if (ttsReady && tts != null) {
+                                lastDisplayedColor = color;
+
+                                runOnUiThread(() -> {
+
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        txtDetectedColor.setText(
+                                                "Detected Color: " + color
+                                        );
+                                    }
+                                });
+                            }
+
+                            if (ttsReady
+                                    && !color.equals(lastSpokenColor)
+                                    && now - lastSpokenTime > SPEAK_INTERVAL) {
+
+                                lastSpokenColor = color;
+                                lastSpokenTime = now;
+
+                                runOnUiThread(() -> {
+
+                                    if (!isFinishing()
+                                            && !isDestroyed()
+                                            && tts != null
+                                            && ttsReady) {
+
                                         tts.speak(
                                                 "The color is " + color,
                                                 TextToSpeech.QUEUE_FLUSH,
                                                 null,
-                                                "COLOR_" + now
+                                                "COLOR_" + System.currentTimeMillis()
                                         );
                                     }
-                                }
+                                });
                             }
-                        });
+                        }
 
                     } catch (Exception e) {
-                        // Ignore a single frame error.
+                        // Ignore individual frame errors.
                     } finally {
                         image.close();
                     }
@@ -152,24 +224,32 @@ public class ColorDetectionActivity extends AppCompatActivity {
                 );
 
             } catch (Exception e) {
-                runOnUiThread(() ->
-                        Toast.makeText(
-                                this,
-                                "Unable to start camera: " + e.getMessage(),
-                                Toast.LENGTH_LONG
-                        ).show()
-                );
+
+                runOnUiThread(() -> Toast.makeText(
+                        this,
+                        "Unable to start camera: " + e.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show());
             }
+
         }, ContextCompat.getMainExecutor(this));
     }
 
     private String detectCenterColor(ImageProxy image) {
 
+        if (image.getPlanes() == null || image.getPlanes().length < 3) {
+            return "Unknown";
+        }
+
         ImageProxy.PlaneProxy[] planes = image.getPlanes();
 
-        java.nio.ByteBuffer yBuffer = planes[0].getBuffer();
-        java.nio.ByteBuffer uBuffer = planes[1].getBuffer();
-        java.nio.ByteBuffer vBuffer = planes[2].getBuffer();
+        ByteBuffer yBuffer = planes[0].getBuffer();
+        ByteBuffer uBuffer = planes[1].getBuffer();
+        ByteBuffer vBuffer = planes[2].getBuffer();
+
+        int yBase = yBuffer.position();
+        int uBase = uBuffer.position();
+        int vBase = vBuffer.position();
 
         int yRowStride = planes[0].getRowStride();
         int yPixelStride = planes[0].getPixelStride();
@@ -186,78 +266,171 @@ public class ColorDetectionActivity extends AppCompatActivity {
         int centerX = width / 2;
         int centerY = height / 2;
 
-        int redTotal = 0;
-        int greenTotal = 0;
-        int blueTotal = 0;
-        int count = 0;
+        // Analyze a larger central region.
+        int regionWidth = Math.max(24, width / 5);
+        int regionHeight = Math.max(24, height / 5);
 
-        for (int y = centerY - 12; y <= centerY + 12; y += 3) {
-            for (int x = centerX - 12; x <= centerX + 12; x += 3) {
+        int startX = Math.max(0, centerX - regionWidth / 2);
+        int endX = Math.min(width, centerX + regionWidth / 2);
 
-                if (x < 0 || y < 0 || x >= width || y >= height) {
+        int startY = Math.max(0, centerY - regionHeight / 2);
+        int endY = Math.min(height, centerY + regionHeight / 2);
+
+        int stepX = Math.max(1, regionWidth / 20);
+        int stepY = Math.max(1, regionHeight / 20);
+
+        Map<String, Integer> colorVotes = new HashMap<>();
+
+        int totalSamples = 0;
+
+        for (int y = startY; y < endY; y += stepY) {
+
+            for (int x = startX; x < endX; x += stepX) {
+
+                int yIndex = yBase + y * yRowStride + x * yPixelStride;
+
+                int uIndex = uBase + (y / 2) * uRowStride
+                        + (x / 2) * uPixelStride;
+
+                int vIndex = vBase + (y / 2) * vRowStride
+                        + (x / 2) * vPixelStride;
+
+                if (yIndex < yBase || yIndex >= yBuffer.limit()
+                        || uIndex < uBase || uIndex >= uBuffer.limit()
+                        || vIndex < vBase || vIndex >= vBuffer.limit()) {
                     continue;
                 }
 
-                int yValue = yBuffer.get(
-                        y * yRowStride + x * yPixelStride
-                ) & 0xff;
-
-                int uValue = uBuffer.get(
-                        (y / 2) * uRowStride + (x / 2) * uPixelStride
-                ) & 0xff;
-
-                int vValue = vBuffer.get(
-                        (y / 2) * vRowStride + (x / 2) * vPixelStride
-                ) & 0xff;
+                int yValue = yBuffer.get(yIndex) & 0xff;
+                int uValue = uBuffer.get(uIndex) & 0xff;
+                int vValue = vBuffer.get(vIndex) & 0xff;
 
                 int c = Math.max(0, yValue - 16);
                 int d = uValue - 128;
                 int e = vValue - 128;
 
-                int r = clamp((298 * c + 409 * e + 128) >> 8);
-                int g = clamp((298 * c - 100 * d - 208 * e + 128) >> 8);
-                int b = clamp((298 * c + 516 * d + 128) >> 8);
+                int red = clamp((298 * c + 409 * e + 128) >> 8);
+                int green = clamp(
+                        (298 * c - 100 * d - 208 * e + 128) >> 8
+                );
+                int blue = clamp((298 * c + 516 * d + 128) >> 8);
 
-                redTotal += r;
-                greenTotal += g;
-                blueTotal += b;
-                count++;
+                float[] hsv = new float[3];
+
+                Color.RGBToHSV(red, green, blue, hsv);
+
+                String detected = classifyColor(
+                        hsv[0], hsv[1], hsv[2]
+                );
+
+                colorVotes.put(
+                        detected,
+                        colorVotes.getOrDefault(detected, 0) + 1
+                );
+
+                totalSamples++;
             }
         }
 
-        if (count == 0) {
+        if (totalSamples == 0) {
             return "Unknown";
         }
 
-        int red = redTotal / count;
-        int green = greenTotal / count;
-        int blue = blueTotal / count;
+        String dominantColor = "Unknown";
+        int highestVotes = 0;
 
-        float[] hsv = new float[3];
-        Color.RGBToHSV(red, green, blue, hsv);
+        for (Map.Entry<String, Integer> entry : colorVotes.entrySet()) {
 
-        float hue = hsv[0];
-        float saturation = hsv[1];
-        float value = hsv[2];
+            if (entry.getValue() > highestVotes) {
 
-        if (value < 0.18f) return "Black";
+                highestVotes = entry.getValue();
+                dominantColor = entry.getKey();
+            }
+        }
 
-        if (saturation < 0.18f) {
-            if (value > 0.82f) return "White";
-            if (value < 0.35f) return "Dark Gray";
+        // Avoid announcing colors when the central region is too mixed.
+        if (highestVotes < totalSamples * 0.30f) {
+            return "Unknown";
+        }
+
+        return dominantColor;
+    }
+
+    private String classifyColor(float hue, float saturation, float value) {
+
+        if (value < 0.16f) {
+            return "Black";
+        }
+
+        if (saturation < 0.17f) {
+
+            if (value > 0.85f) {
+                return "White";
+            }
+
+            if (value > 0.60f) {
+                return "Light Gray";
+            }
+
+            if (value < 0.30f) {
+                return "Dark Gray";
+            }
+
             return "Gray";
         }
 
-        if (hue < 10 || hue >= 345) return "Red";
-        if (hue < 25) return "Orange";
-        if (hue < 45) return "Yellow";
-        if (hue < 165) return "Green";
-        if (hue < 200) return "Cyan";
-        if (hue < 255) return "Blue";
-        if (hue < 290) return "Purple";
-        if (hue < 345) return "Pink";
+        String baseColor;
 
-        return "Unknown";
+        if (hue < 10 || hue >= 350) {
+
+            baseColor = "Red";
+
+        } else if (hue < 35) {
+
+            if (value < 0.55f && saturation > 0.35f) {
+                baseColor = "Brown";
+            } else {
+                baseColor = "Orange";
+            }
+
+        } else if (hue < 65) {
+
+            baseColor = "Yellow";
+
+        } else if (hue < 165) {
+
+            baseColor = "Green";
+
+        } else if (hue < 195) {
+
+            baseColor = "Cyan";
+
+        } else if (hue < 255) {
+
+            baseColor = "Blue";
+
+        } else if (hue < 290) {
+
+            baseColor = "Purple";
+
+        } else if (hue < 320) {
+
+            baseColor = "Violet";
+
+        } else {
+
+            baseColor = "Pink";
+        }
+
+        if (value < 0.30f) {
+            return "Dark " + baseColor;
+        }
+
+        if (value > 0.88f && saturation < 0.65f) {
+            return "Light " + baseColor;
+        }
+
+        return baseColor;
     }
 
     private int clamp(int value) {
@@ -275,15 +448,20 @@ public class ColorDetectionActivity extends AppCompatActivity {
         );
 
         if (requestCode == CAMERA_PERMISSION_CODE) {
+
             if (grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+
                 startCamera();
+
             } else {
+
                 Toast.makeText(
                         this,
                         "Camera permission is required.",
                         Toast.LENGTH_LONG
                 ).show();
+
                 finish();
             }
         }
@@ -291,6 +469,7 @@ public class ColorDetectionActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+
         if (cameraExecutor != null) {
             cameraExecutor.shutdown();
         }
@@ -298,6 +477,7 @@ public class ColorDetectionActivity extends AppCompatActivity {
         if (tts != null) {
             tts.stop();
             tts.shutdown();
+            tts = null;
         }
 
         super.onDestroy();

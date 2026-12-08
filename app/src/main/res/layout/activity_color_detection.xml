@@ -12,46 +12,93 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Back"
-        android:textAllCaps="false" />
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:backgroundTint="#263F66" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Color Detection"
-        android:textSize="24sp"
+        android:textSize="26sp"
         android:textStyle="bold"
         android:textColor="#26345A"
         android:gravity="center"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="12dp" />
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="8dp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Place the object in the center of the camera."
+        android:text="Place an object in the center of the camera to identify its dominant color."
         android:textSize="14sp"
         android:textColor="#78839A"
         android:gravity="center"
-        android:layout_marginBottom="12dp" />
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:layout_marginBottom="16dp" />
 
-    <androidx.camera.view.PreviewView
-        android:id="@+id/previewView"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        app:scaleType="fitCenter" />
+        android:background="#172B46"
+        android:padding="3dp">
 
-    <TextView
-        android:id="@+id/txtDetectedColor"
+        <androidx.camera.view.PreviewView
+            android:id="@+id/previewView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:scaleType="fitCenter"
+            app:implementationMode="compatible" />
+
+        <View
+            android:layout_width="150dp"
+            android:layout_height="150dp"
+            android:layout_gravity="center"
+            android:background="@drawable/color_focus_border" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Place object here"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:background="#99000000"
+            android:padding="8dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="12dp" />
+
+    </FrameLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Detected Color: Waiting..."
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#26345A"
+        android:orientation="vertical"
         android:gravity="center"
+        android:background="#FFFFFF"
         android:padding="18dp"
-        android:layout_marginTop="12dp"
-        android:background="#FFFFFF" />
+        android:layout_marginTop="14dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="DETECTED COLOR"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#78839A" />
+
+        <TextView
+            android:id="@+id/txtDetectedColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Searching for colors..."
+            android:textSize="23sp"
+            android:textStyle="bold"
+            android:textColor="#26345A"
+            android:gravity="center"
+            android:padding="12dp" />
+
+    </LinearLayout>
 
 </LinearLayout>
