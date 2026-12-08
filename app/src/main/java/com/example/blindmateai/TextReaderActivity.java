@@ -3,7 +3,6 @@ package com.example.blindmateai;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
-import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
@@ -43,8 +42,8 @@ public class TextReaderActivity extends AppCompatActivity {
     private Button btnStopReading;
     private Button btnBack;
 
-    private TextRecognizer recognizer;
-    private TextToSpeech tts;
+    private TextRecognizer textRecognizer;
+    private TextToSpeech textToSpeech;
     private ExecutorService cameraExecutor;
 
     private boolean ttsReady = false;
@@ -57,10 +56,8 @@ public class TextReaderActivity extends AppCompatActivity {
 
     private long lastAnalysisTime = 0;
 
-    private String candidateText = "";
     private String lastSpokenText = "";
-
-    private int stableFrames = 0;
+    private String currentDetectedText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,19 +72,18 @@ public class TextReaderActivity extends AppCompatActivity {
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
-        recognizer = TextRecognition.getClient(
+        textRecognizer = TextRecognition.getClient(
                 TextRecognizerOptions.DEFAULT_OPTIONS
         );
 
-        initializeTTS();
+        initializeTextToSpeech();
 
         btnStopReading.setOnClickListener(v -> {
             manualStop = true;
             isReading = false;
-            stableFrames = 0;
 
-            if (tts != null) {
-                tts.stop();
+            if (textToSpeech != null) {
+                textToSpeech.stop();
             }
 
             txtStatus.setText("Reading stopped.");
@@ -98,133 +94,108 @@ public class TextReaderActivity extends AppCompatActivity {
         checkCameraPermission();
     }
 
-    // ---------------- TEXT TO SPEECH ----------------
+    // TEXT TO SPEECH
+    private void initializeTextToSpeech() {
 
-    private void initializeTTS() {
+        textToSpeech = new TextToSpeech(this, status -> {
 
-        txtStatus.setText("Initializing voice...");
+            if (status == TextToSpeech.SUCCESS) {
 
-        tts = new TextToSpeech(this, status -> {
+                int languageResult =
+                        textToSpeech.setLanguage(Locale.US);
 
-            runOnUiThread(() -> {
+                if (languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                        languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
 
-                if (status != TextToSpeech.SUCCESS) {
-                    ttsReady = false;
-                    txtStatus.setText("TTS initialization failed.");
-                    return;
-                }
+                    textToSpeech.setAudioAttributes(
+                            new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(
+                                            AudioAttributes.CONTENT_TYPE_SPEECH
+                                    )
+                                    .build()
+                    );
 
-                tts.setAudioAttributes(
-                        new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build()
-                );
+                    textToSpeech.setSpeechRate(0.9f);
+                    textToSpeech.setPitch(1.0f);
 
-                int language = tts.setLanguage(Locale.US);
+                    ttsReady = true;
 
-                if (language == TextToSpeech.LANG_MISSING_DATA ||
-                        language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    runOnUiThread(() -> {
+                        txtStatus.setText(
+                                "Voice ready. Keep printed text in camera view."
+                        );
 
-                    ttsReady = false;
-                    txtStatus.setText("English voice unavailable.");
-                    return;
-                }
+                        textToSpeech.speak(
+                                "Text reader is ready. Show printed text to the camera.",
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "READY_MESSAGE"
+                        );
+                    });
 
-                tts.setSpeechRate(0.9f);
-                tts.setPitch(1.0f);
-
-                tts.setOnUtteranceProgressListener(
-                        new UtteranceProgressListener() {
-
-                            @Override
-                            public void onStart(String id) {
-                                runOnUiThread(() -> {
-                                    if (!isFinishing()) {
-                                        txtStatus.setText("Speaking...");
-                                    }
-                                });
-                            }
-
-                            @Override
-                            public void onDone(String id) {
-                                runOnUiThread(() -> {
-
-                                    if ("VOICE_TEST".equals(id)) {
-                                        txtStatus.setText(
-                                                "Voice ready. Scanning text..."
-                                        );
-                                    }
-
-                                    if ("FINAL_CHUNK".equals(id)) {
-                                        isReading = false;
-
-                                        if (!isFinishing()) {
-                                            txtStatus.setText(
-                                                    "Reading complete. Scanning..."
-                                            );
-                                        }
-                                    }
-                                });
-                            }
-
-                            @Override
-                            public void onError(String id) {
-                                runOnUiThread(() -> {
-                                    isReading = false;
-
-                                    if (!isFinishing()) {
-                                        txtStatus.setText("TTS voice error.");
-                                    }
-                                });
-                            }
-
-                            @Override
-                            public void onError(String id, int errorCode) {
-                                runOnUiThread(() -> {
-                                    isReading = false;
-
-                                    if (!isFinishing()) {
-                                        txtStatus.setText(
-                                                "TTS error code: " + errorCode
-                                        );
-                                    }
-                                });
-                            }
-                        }
-                );
-
-                ttsReady = true;
-
-                Bundle params = new Bundle();
-                params.putFloat(
-                        TextToSpeech.Engine.KEY_PARAM_VOLUME,
-                        1.0f
-                );
-                params.putInt(
-                        TextToSpeech.Engine.KEY_PARAM_STREAM,
-                        AudioManager.STREAM_MUSIC
-                );
-
-                int result = tts.speak(
-                        "Hello. Text reader voice is working.",
-                        TextToSpeech.QUEUE_FLUSH,
-                        params,
-                        "VOICE_TEST"
-                );
-
-                if (result == TextToSpeech.ERROR) {
-                    ttsReady = false;
-                    txtStatus.setText("TTS speak command failed.");
                 } else {
-                    txtStatus.setText("Voice test started...");
+                    runOnUiThread(() ->
+                            txtStatus.setText("English voice is not available.")
+                    );
                 }
-            });
+
+            } else {
+                runOnUiThread(() ->
+                        txtStatus.setText("Voice initialization failed.")
+                );
+            }
         });
+
+        textToSpeech.setOnUtteranceProgressListener(
+                new UtteranceProgressListener() {
+
+                    @Override
+                    public void onStart(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+
+                        if (utteranceId.startsWith("OCR_READING_")) {
+
+                            runOnUiThread(() -> {
+
+                                if (utteranceId.equals("OCR_READING_LAST")) {
+
+                                    isReading = false;
+
+                                    if (!isFinishing()) {
+                                        txtStatus.setText(
+                                                "Reading complete. Scanning..."
+                                        );
+                                    }
+                                }
+                            });
+                        }
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+
+                        runOnUiThread(() -> {
+                            isReading = false;
+
+                            if (!isFinishing()) {
+                                txtStatus.setText("Voice reading failed.");
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(String utteranceId, int errorCode) {
+                        onError(utteranceId);
+                    }
+                }
+        );
     }
 
-    // ---------------- CAMERA PERMISSION ----------------
-
+    // CAMERA PERMISSION
     private void checkCameraPermission() {
 
         if (ContextCompat.checkSelfPermission(
@@ -244,8 +215,7 @@ public class TextReaderActivity extends AppCompatActivity {
         }
     }
 
-    // ---------------- CAMERA ----------------
-
+    // START CAMERA
     private void startCamera() {
 
         ListenableFuture<ProcessCameraProvider> future =
@@ -298,8 +268,7 @@ public class TextReaderActivity extends AppCompatActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
-    // ---------------- OCR ANALYSIS ----------------
-
+    // OCR IMAGE ANALYSIS
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
 
         long now = SystemClock.elapsedRealtime();
@@ -323,79 +292,82 @@ public class TextReaderActivity extends AppCompatActivity {
                 imageProxy.getImageInfo().getRotationDegrees()
         );
 
-        recognizer.process(inputImage)
+        textRecognizer.process(inputImage)
+
                 .addOnSuccessListener(result -> {
 
                     String detectedText = result.getText();
 
                     runOnUiThread(() ->
-                            processDetectedText(detectedText)
+                            handleRecognizedText(detectedText)
                     );
                 })
+
                 .addOnFailureListener(e -> {
 
-                    runOnUiThread(() ->
-                            txtStatus.setText("Unable to recognize text.")
-                    );
+                    runOnUiThread(() -> {
+                        if (!isFinishing()) {
+                            txtStatus.setText("Scanning... Keep text clear.");
+                        }
+                    });
                 })
+
                 .addOnCompleteListener(task ->
                         imageProxy.close()
                 );
     }
 
-    // ---------------- PROCESS DETECTED TEXT ----------------
+    // HANDLE DETECTED TEXT
+    private void handleRecognizedText(String recognizedText) {
 
-    private void processDetectedText(String text) {
-
-        if (text == null || isFinishing()) {
+        if (recognizedText == null || isFinishing()) {
             return;
         }
 
-        String cleanText = text
+        String cleanText = recognizedText
                 .replaceAll("[\\t ]+", " ")
                 .replaceAll(" *\\n *", "\n")
                 .trim();
 
-        if (cleanText.length() < 4) {
+        if (cleanText.length() < 2) {
             return;
         }
 
+        // Show detected text on screen
         txtDetectionResult.setText(cleanText);
 
-        if (!cleanText.equals(candidateText)) {
+        if (!cleanText.equals(currentDetectedText)) {
+            currentDetectedText = cleanText;
+            manualStop = false;
+        }
 
-            candidateText = cleanText;
-            stableFrames = 1;
-
-            if (!cleanText.equals(lastSpokenText)) {
-                manualStop = false;
-            }
-
+        if (manualStop || !ttsReady || isReading) {
             return;
         }
 
-        stableFrames++;
+        // Ignore already spoken text
+        String normalizedText = cleanText
+                .replaceAll("\\s+", " ")
+                .trim()
+                .toLowerCase(Locale.US);
 
-        if (stableFrames < 2) {
+        String previousText = lastSpokenText
+                .replaceAll("\\s+", " ")
+                .trim()
+                .toLowerCase(Locale.US);
+
+        if (normalizedText.equals(previousText)) {
             return;
         }
 
-        if (!ttsReady || isReading || manualStop) {
-            return;
-        }
-
-        if (cleanText.equals(lastSpokenText)) {
-            return;
-        }
-
-        speakText(cleanText);
+        // Speak detected text immediately
+        readText(cleanText);
     }
 
-    // ---------------- SPEAK TEXT ----------------
+    // READ DETECTED TEXT
+    private void readText(String text) {
 
-    private void speakText(String text) {
-
-        if (tts == null || !ttsReady || isReading) {
+        if (textToSpeech == null || !ttsReady || isReading) {
             return;
         }
 
@@ -403,60 +375,59 @@ public class TextReaderActivity extends AppCompatActivity {
             return;
         }
 
-        List<String> chunks = splitText(text);
+        List<String> chunks = splitIntoChunks(text);
 
         if (chunks.isEmpty()) {
             return;
         }
 
         isReading = true;
-        lastSpokenText = text;
-
         txtStatus.setText("Reading detected text...");
 
-        Bundle params = new Bundle();
-        params.putFloat(
-                TextToSpeech.Engine.KEY_PARAM_VOLUME,
-                1.0f
-        );
-        params.putInt(
-                TextToSpeech.Engine.KEY_PARAM_STREAM,
-                AudioManager.STREAM_MUSIC
-        );
+        lastSpokenText = text;
 
         for (int i = 0; i < chunks.size(); i++) {
 
             String chunk = chunks.get(i);
 
-            String id = (i == chunks.size() - 1)
-                    ? "FINAL_CHUNK"
-                    : "CHUNK_" + i;
+            boolean isLastChunk = (i == chunks.size() - 1);
+
+            String utteranceId = isLastChunk
+                    ? "OCR_READING_LAST"
+                    : "OCR_READING_" + i;
 
             int queueMode = (i == 0)
                     ? TextToSpeech.QUEUE_FLUSH
                     : TextToSpeech.QUEUE_ADD;
 
-            int result = tts.speak(
+            Bundle params = new Bundle();
+
+            params.putFloat(
+                    TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                    1.0f
+            );
+
+            int result = textToSpeech.speak(
                     chunk,
                     queueMode,
                     params,
-                    id
+                    utteranceId
             );
 
             if (result == TextToSpeech.ERROR) {
 
-                tts.stop();
+                textToSpeech.stop();
                 isReading = false;
 
-                txtStatus.setText("Unable to start voice reading.");
+                txtStatus.setText("Could not start voice reading.");
+
                 return;
             }
         }
     }
 
-    // ---------------- SPLIT LONG TEXT ----------------
-
-    private List<String> splitText(String text) {
+    // SPLIT LONG TEXT
+    private List<String> splitIntoChunks(String text) {
 
         List<String> chunks = new ArrayList<>();
 
@@ -464,20 +435,20 @@ public class TextReaderActivity extends AppCompatActivity {
 
         while (remaining.length() > MAX_CHUNK_LENGTH) {
 
-            int position = remaining.lastIndexOf(
+            int splitPosition = remaining.lastIndexOf(
                     ' ',
                     MAX_CHUNK_LENGTH
             );
 
-            if (position < MAX_CHUNK_LENGTH / 2) {
-                position = MAX_CHUNK_LENGTH;
+            if (splitPosition < MAX_CHUNK_LENGTH / 2) {
+                splitPosition = MAX_CHUNK_LENGTH;
             }
 
             chunks.add(
-                    remaining.substring(0, position).trim()
+                    remaining.substring(0, splitPosition).trim()
             );
 
-            remaining = remaining.substring(position).trim();
+            remaining = remaining.substring(splitPosition).trim();
         }
 
         if (!remaining.isEmpty()) {
@@ -487,8 +458,7 @@ public class TextReaderActivity extends AppCompatActivity {
         return chunks;
     }
 
-    // ---------------- PERMISSION RESULT ----------------
-
+    // CAMERA PERMISSION RESULT
     @Override
     public void onRequestPermissionsResult(
             int requestCode,
@@ -522,18 +492,17 @@ public class TextReaderActivity extends AppCompatActivity {
         }
     }
 
-    // ---------------- DESTROY ----------------
-
+    // CLEANUP
     @Override
     protected void onDestroy() {
 
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
         }
 
-        if (recognizer != null) {
-            recognizer.close();
+        if (textRecognizer != null) {
+            textRecognizer.close();
         }
 
         if (cameraExecutor != null) {
