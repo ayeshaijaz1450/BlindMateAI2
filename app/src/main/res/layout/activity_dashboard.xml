@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F3F6FB"
+    android:background="#F4F7FC"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -12,128 +12,123 @@
         android:orientation="vertical"
         android:padding="22dp">
 
-        <!-- Header -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="BlindMate AI"
-            android:textColor="#173B66"
-            android:textSize="29sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:text="YOUR PERSONAL VISUAL ASSISTANT"
-            android:textColor="#66809D"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.12" />
-
-        <!-- Welcome -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:text="Hello! Welcome back."
-            android:textColor="#173B66"
-            android:textSize="23sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="20dp"
-            android:text="Explore your surroundings with the help of your voice."
-            android:textColor="#718096"
-            android:textSize="14sp"
-            android:lineSpacingExtra="3dp" />
-
-        <!-- Voice Assistant Panel -->
+        <!-- HEADER -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="12dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_dashboard_mic"
+                android:gravity="center"
+                android:text="◉"
+                android:textColor="#1769AA"
+                android:textSize="30sp"
+                android:contentDescription="BlindMate logo" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="BlindMate AI"
+                    android:textColor="#153653"
+                    android:textSize="25sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="YOUR VISUAL ASSISTANT"
+                    android:textColor="#71849A"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.15" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- VOICE ASSISTANT -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
             android:background="@drawable/bg_dashboard_hero"
+            android:gravity="center"
             android:orientation="vertical"
-            android:padding="22dp">
+            android:padding="20dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="VOICE ASSISTANT"
-                android:textColor="#BBD7F5"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.12" />
+                android:textColor="#D7E9FA"
+                android:textSize="12sp"
+                android:letterSpacing="0.16" />
 
             <TextView
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="How can I help you today?"
+                android:layout_marginTop="8dp"
+                android:text="How can I help?"
                 android:textColor="#FFFFFF"
-                android:textSize="21sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="18dp"
-                android:text="Simply speak a command to open any feature."
-                android:textColor="#D5E5F5"
-                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/btnMic"
-                android:layout_width="match_parent"
-                android:layout_height="54dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_marginTop="16dp"
                 android:background="@drawable/bg_dashboard_mic"
                 android:backgroundTint="@null"
-                android:text="MICROPHONE  |  TAP TO SPEAK"
-                android:textAllCaps="false"
-                android:textColor="#173B66"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:contentDescription="Start voice command"
+                android:text="🎙"
+                android:textSize="30sp"
+                android:textColor="#153653" />
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="TAP TO SPEAK"
+                android:textColor="#E2EFFB"
+                android:textSize="10sp"
+                android:letterSpacing="0.15" />
         </LinearLayout>
 
-        <!-- Status -->
+        <!-- STATUS -->
         <TextView
             android:id="@+id/txtStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:layout_marginBottom="26dp"
             android:background="@drawable/bg_dashboard_status"
-            android:padding="15dp"
-            android:text="Welcome! Choose a feature or tap the microphone."
-            android:textColor="#315778"
-            android:textSize="13sp"
-            android:lineSpacingExtra="3dp" />
+            android:gravity="center"
+            android:minHeight="45dp"
+            android:padding="10dp"
+            android:text="Ready to assist"
+            android:textColor="#244968"
+            android:textSize="13sp" />
 
-        <!-- Features heading -->
+        <!-- FEATURES -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Explore Features"
-            android:textColor="#173B66"
+            android:layout_marginTop="27dp"
+            android:layout_marginBottom="14dp"
+            android:text="Explore"
+            android:textColor="#153653"
             android:textSize="21sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:layout_marginBottom="16dp"
-            android:text="Choose the assistance you need"
-            android:textColor="#718096"
-            android:textSize="13sp" />
-
-        <!-- Object Detection -->
+        <!-- OBJECT DETECTION -->
         <Button
             android:id="@+id/btnObjectDetection"
             android:layout_width="match_parent"
@@ -142,16 +137,16 @@
             android:background="@drawable/bg_dashboard_card"
             android:backgroundTint="@null"
             android:gravity="center_vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="16dp"
-            android:text="01   OBJECT DETECTION\n       Identify objects around you"
+            android:paddingStart="22dp"
+            android:paddingEnd="18dp"
+            android:text="   ◉     Object Detection"
             android:textAllCaps="false"
-            android:textColor="#173B66"
-            android:textSize="15sp"
+            android:textColor="#173B5C"
+            android:textSize="17sp"
             android:textStyle="bold"
-            android:lineSpacingExtra="5dp" />
+            android:contentDescription="Open object detection" />
 
-        <!-- Text Reader -->
+        <!-- TEXT READER -->
         <Button
             android:id="@+id/btnTextReader"
             android:layout_width="match_parent"
@@ -160,16 +155,16 @@
             android:background="@drawable/bg_dashboard_card"
             android:backgroundTint="@null"
             android:gravity="center_vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="16dp"
-            android:text="02   TEXT READER\n       Read printed text aloud"
+            android:paddingStart="22dp"
+            android:paddingEnd="18dp"
+            android:text="   ▤     Text Reader"
             android:textAllCaps="false"
-            android:textColor="#173B66"
-            android:textSize="15sp"
+            android:textColor="#173B5C"
+            android:textSize="17sp"
             android:textStyle="bold"
-            android:lineSpacingExtra="5dp" />
+            android:contentDescription="Open text reader" />
 
-        <!-- Color Detection -->
+        <!-- COLOR DETECTION -->
         <Button
             android:id="@+id/btnColorDetection"
             android:layout_width="match_parent"
@@ -178,41 +173,39 @@
             android:background="@drawable/bg_dashboard_card"
             android:backgroundTint="@null"
             android:gravity="center_vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="16dp"
-            android:text="03   COLOR DETECTION\n       Identify colors around you"
+            android:paddingStart="22dp"
+            android:paddingEnd="18dp"
+            android:text="   ◈     Color Detection"
             android:textAllCaps="false"
-            android:textColor="#173B66"
-            android:textSize="15sp"
+            android:textColor="#173B5C"
+            android:textSize="17sp"
             android:textStyle="bold"
-            android:lineSpacingExtra="5dp" />
+            android:contentDescription="Open color detection" />
 
-        <!-- Voice Assistant -->
+        <!-- VOICE ASSISTANT -->
         <Button
             android:id="@+id/btnVoiceAssistant"
             android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="24dp"
-            android:background="@drawable/bg_dashboard_card"
+            android:layout_height="62dp"
+            android:background="@drawable/bg_dashboard_status"
             android:backgroundTint="@null"
-            android:text="OPEN VOICE ASSISTANT"
+            android:gravity="center"
+            android:text="Voice Assistant"
             android:textAllCaps="false"
             android:textColor="#1769AA"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:contentDescription="Start voice assistant" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginTop="22dp"
             android:gravity="center"
             android:text="BLINDMATE AI  •  SEE BEYOND LIMITS"
-            android:textColor="#91A2B5"
+            android:textColor="#8293A6"
             android:textSize="10sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
+            android:letterSpacing="0.12" />
 
     </LinearLayout>
-
 </ScrollView>
