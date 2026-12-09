@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- App Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Speech Recognition and Text-to-Speech Services -->
     <queries>
 
         <intent>
@@ -26,26 +28,32 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.BlindMateAI">
 
+        <!-- Color Detection -->
         <activity
             android:name=".ColorDetectionActivity"
             android:exported="false" />
 
+        <!-- Text Reader -->
         <activity
             android:name=".TextReaderActivity"
             android:exported="false" />
 
+        <!-- Object Detection -->
         <activity
             android:name=".ObjectDetectionActivity"
             android:exported="false" />
 
+        <!-- Dashboard -->
         <activity
             android:name=".DashboardActivity"
             android:exported="false" />
 
+        <!-- Login -->
         <activity
             android:name=".LoginActivity"
             android:exported="false" />
 
+        <!-- Main / Launcher -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
