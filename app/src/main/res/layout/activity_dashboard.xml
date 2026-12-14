@@ -3,19 +3,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#F4F7FC"
-    android:fillViewport="true"
-    android:overScrollMode="never">
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="22dp"
-        android:paddingEnd="22dp"
-        android:paddingTop="28dp"
-        android:paddingBottom="28dp">
+        android:padding="20dp">
 
-        <!-- HEADER -->
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -23,330 +19,314 @@
             android:orientation="horizontal">
 
             <TextView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:background="@drawable/bg_logo_icon"
                 android:gravity="center"
                 android:text="B"
                 android:textColor="#FFFFFF"
-                android:textSize="25sp"
-                android:textStyle="bold" />
+                android:textSize="23sp"
+                android:textStyle="bold"/>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="11dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="BlindMate AI"
-                    android:textColor="#142B50"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+                    android:textColor="#19365F"
+                    android:textSize="19sp"
+                    android:textStyle="bold"/>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="YOUR VISUAL ASSISTANT"
+                    android:text="Your visual assistant"
                     android:textColor="#8291A8"
-                    android:textSize="10sp"
-                    android:letterSpacing="0.13" />
-
+                    android:textSize="12sp"/>
             </LinearLayout>
-
-            <TextView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_dashboard_status"
-                android:gravity="center"
-                android:text="✦"
-                android:textColor="#2864B5"
-                android:textSize="21sp" />
-
         </LinearLayout>
 
-        <!-- WELCOME -->
+        <!-- Welcome -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="34dp"
-            android:text="Hello, Welcome!"
-            android:textColor="#142B50"
-            android:textSize="27sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:text="Explore the world around you with the help of your personal visual assistant."
-            android:textColor="#718098"
-            android:textSize="14sp"
-            android:lineSpacingExtra="4dp" />
-
-        <!-- VOICE ASSISTANT HERO -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
-            android:background="@drawable/bg_dashboard_hero"
-            android:orientation="vertical"
-            android:padding="22dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="VOICE ASSISTANT"
-                android:textColor="#C9DFFF"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.12" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="How can I help you today?"
-                android:textColor="#FFFFFF"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
-                android:text="Just tap the microphone and tell me what you need."
-                android:textColor="#DCE9FA"
-                android:textSize="13sp"
-                android:lineSpacingExtra="3dp" />
-
-            <Button
-                android:id="@+id/btnMic"
-                android:layout_width="match_parent"
-                android:layout_height="54dp"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_dashboard_mic"
-                android:backgroundTint="@null"
-                android:text="🎙   TAP TO SPEAK"
-                android:textAllCaps="false"
-                android:textColor="#17365F"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:elevation="0dp" />
-
-            <TextView
-                android:id="@+id/txtStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="13dp"
-                android:gravity="center"
-                android:text="Voice assistant is ready"
-                android:textColor="#E0ECFC"
-                android:textSize="12sp" />
-
-        </LinearLayout>
-
-        <!-- FEATURES HEADING -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="Explore Features"
-            android:textColor="#142B50"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="30dp"
+            android:text="Hello! 👋"
+            android:textColor="#19365F"
+            android:textSize="25sp"
+            android:textStyle="bold"/>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
-            android:text="Choose a feature to get started"
+            android:text="How can I help you today?"
             android:textColor="#8291A8"
-            android:textSize="13sp" />
+            android:textSize="14sp"/>
 
-        <!-- OBJECT DETECTION CARD -->
+        <!-- Voice section -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/bg_dashboard_card"
-            android:orientation="vertical"
-            android:padding="18dp">
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_dashboard_hero"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="15dp">
 
-            <TextView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/bg_logo_icon"
-                android:gravity="center"
-                android:text="◎"
-                android:textColor="#FFFFFF"
-                android:textSize="29sp" />
-
-            <TextView
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="15dp"
-                android:text="Object Detection"
-                android:textColor="#19365F"
-                android:textSize="17sp"
-                android:textStyle="bold" />
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="Identify objects around you using your camera."
-                android:textColor="#8291A8"
-                android:textSize="13sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Voice Assistant"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/txtStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="Ready to listen"
+                    android:textColor="#DCE9FA"
+                    android:textSize="12sp"/>
+            </LinearLayout>
 
             <Button
-                android:id="@+id/btnObjectDetection"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="15dp"
+                android:id="@+id/btnMic"
+                android:layout_width="125dp"
+                android:layout_height="46dp"
                 android:background="@drawable/bg_dashboard_mic"
                 android:backgroundTint="@null"
-                android:text="Open Object Detection  →"
+                android:text="🎙 Speak"
                 android:textAllCaps="false"
-                android:textColor="#17365F"
-                android:textSize="13sp"
+                android:textColor="#19365F"
                 android:textStyle="bold"
-                android:elevation="0dp" />
-
+                android:textSize="13sp"
+                android:elevation="0dp"/>
         </LinearLayout>
 
-        <!-- TEXT READER CARD -->
-        <LinearLayout
-            android:layout_width="match_parent"
+        <!-- Features heading -->
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
-            android:background="@drawable/bg_dashboard_card"
-            android:orientation="vertical"
-            android:padding="18dp">
+            android:layout_marginTop="28dp"
+            android:text="Explore Features"
+            android:textColor="#19365F"
+            android:textSize="19sp"
+            android:textStyle="bold"/>
 
-            <TextView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/bg_icon_light"
-                android:gravity="center"
-                android:text="Aa"
-                android:textColor="#2864B5"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="15dp"
-                android:text="Text Reader"
-                android:textColor="#19365F"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="Read printed text through camera and voice."
-                android:textColor="#8291A8"
-                android:textSize="13sp" />
-
-            <Button
-                android:id="@+id/btnTextReader"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="15dp"
-                android:background="@drawable/bg_dashboard_mic"
-                android:backgroundTint="@null"
-                android:text="Open Text Reader  →"
-                android:textAllCaps="false"
-                android:textColor="#17365F"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:elevation="0dp" />
-
-        </LinearLayout>
-
-        <!-- COLOR DETECTION CARD -->
+        <!-- First row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
-            android:background="@drawable/bg_dashboard_card"
-            android:orientation="vertical"
-            android:padding="18dp">
+            android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/bg_icon_light"
+            <!-- Object Detection -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="155dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/bg_dashboard_card"
                 android:gravity="center"
-                android:text="◉"
-                android:textColor="#2864B5"
-                android:textSize="29sp" />
+                android:orientation="vertical"
+                android:padding="10dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="15dp"
-                android:text="Color Detection"
-                android:textColor="#19365F"
-                android:textSize="17sp"
-                android:textStyle="bold" />
+                <TextView
+                    android:layout_width="43dp"
+                    android:layout_height="43dp"
+                    android:background="@drawable/bg_icon_light"
+                    android:gravity="center"
+                    android:text="◎"
+                    android:textColor="#2864B5"
+                    android:textSize="27sp"/>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="Recognize colors around you with voice feedback."
-                android:textColor="#8291A8"
-                android:textSize="13sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:text="Object Detection"
+                    android:textColor="#19365F"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
 
-            <Button
-                android:id="@+id/btnColorDetection"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="15dp"
-                android:background="@drawable/bg_dashboard_mic"
-                android:backgroundTint="@null"
-                android:text="Open Color Detection  →"
-                android:textAllCaps="false"
-                android:textColor="#17365F"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:elevation="0dp" />
+                <Button
+                    android:id="@+id/btnObjectDetection"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_dashboard_mic"
+                    android:backgroundTint="@null"
+                    android:text="Open →"
+                    android:textAllCaps="false"
+                    android:textColor="#2864B5"
+                    android:textSize="12sp"
+                    android:elevation="0dp"/>
+            </LinearLayout>
 
+            <!-- Text Reader -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="155dp"
+                android:layout_weight="1"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_dashboard_card"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="43dp"
+                    android:layout_height="43dp"
+                    android:background="@drawable/bg_icon_light"
+                    android:gravity="center"
+                    android:text="Aa"
+                    android:textColor="#2864B5"
+                    android:textSize="21sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:text="Text Reader"
+                    android:textColor="#19365F"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <Button
+                    android:id="@+id/btnTextReader"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_dashboard_mic"
+                    android:backgroundTint="@null"
+                    android:text="Open →"
+                    android:textAllCaps="false"
+                    android:textColor="#2864B5"
+                    android:textSize="12sp"
+                    android:elevation="0dp"/>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- VOICE ASSISTANT SECONDARY BUTTON -->
-        <Button
-            android:id="@+id/btnVoiceAssistant"
+        <!-- Second row -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/bg_dashboard_outline"
-            android:backgroundTint="@null"
-            android:text="🎙  Voice Assistant"
-            android:textAllCaps="false"
-            android:textColor="#2864B5"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:elevation="0dp" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal">
 
-        <!-- FOOTER -->
+            <!-- Color Detection -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="155dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/bg_dashboard_card"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="43dp"
+                    android:layout_height="43dp"
+                    android:background="@drawable/bg_icon_light"
+                    android:gravity="center"
+                    android:text="◉"
+                    android:textColor="#2864B5"
+                    android:textSize="27sp"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:text="Color Detection"
+                    android:textColor="#19365F"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <Button
+                    android:id="@+id/btnColorDetection"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_dashboard_mic"
+                    android:backgroundTint="@null"
+                    android:text="Open →"
+                    android:textAllCaps="false"
+                    android:textColor="#2864B5"
+                    android:textSize="12sp"
+                    android:elevation="0dp"/>
+            </LinearLayout>
+
+            <!-- Voice Assistant -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="155dp"
+                android:layout_weight="1"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_dashboard_card"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="43dp"
+                    android:layout_height="43dp"
+                    android:background="@drawable/bg_icon_light"
+                    android:gravity="center"
+                    android:text="♫"
+                    android:textColor="#2864B5"
+                    android:textSize="25sp"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:text="Voice Assistant"
+                    android:textColor="#19365F"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <Button
+                    android:id="@+id/btnVoiceAssistant"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_dashboard_mic"
+                    android:backgroundTint="@null"
+                    android:text="Open →"
+                    android:textAllCaps="false"
+                    android:textColor="#2864B5"
+                    android:textSize="12sp"
+                    android:elevation="0dp"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Footer -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="30dp"
+            android:layout_marginTop="26dp"
             android:gravity="center"
-            android:text="BLINDMATE AI  •  SEE BEYOND LIMITS"
+            android:text="SEE BEYOND LIMITS"
             android:textColor="#9AA8BB"
             android:textSize="10sp"
-            android:letterSpacing="0.10" />
+            android:letterSpacing="0.15"/>
 
     </LinearLayout>
-
 </ScrollView>
