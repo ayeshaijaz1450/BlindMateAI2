@@ -1,10 +1,31 @@
+
 <resources>
-    <color name="navy">#172B4D</color>
-    <color name="blue">#365B83</color>
-    <color name="ice_blue">#8DB9D8</color>
-    <color name="light_blue">#DCEAF5</color>
-    <color name="background">#F8FAFE</color>
+    <!-- Burgundy -->
+    <color name="burgundy">#541F32</color>
+    <color name="wine">#713448</color>
+    <color name="burgundy_light">#96596A</color>
+
+    <!-- Beige -->
+    <color name="beige">#E8D8C5</color>
+    <color name="cream">#F7F2EA</color>
+    <color name="champagne">#C4A77D</color>
+    <color name="champagne_light">#E2D0B5</color>
+
+    <!-- Text -->
+    <color name="text_primary">#34252A</color>
+    <color name="text_secondary">#82747A</color>
+    <color name="text_grey">#82747A</color>
+
+    <!-- Backgrounds -->
+    <color name="background">#F7F2EA</color>
+    <color name="screen_background">#F7F2EA</color>
+    <color name="card_background">#FFFFFF</color>
+    <color name="border_color">#E8DDD3</color>
+
+    <!-- Compatibility with old layouts -->
+    <color name="navy">#541F32</color>
+    <color name="blue">#713448</color>
+    <color name="ice_blue">#F7F2EA</color>
+
     <color name="white">#FFFFFF</color>
-    <color name="text_grey">#718096</color>
-    <color name="border_blue">#C9D8E9</color>
 </resources>
